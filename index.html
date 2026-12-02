@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GDCP Vibration Analysis Dashboard | Petronas Condition Monitoring</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0/dist/chartjs-plugin-annotation.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        petronas: '#00A19C',
+                        petronasDark: '#007A76',
+                        petronasLight: '#E6F6F5',
+                        charcoal: '#262B30',
+                        danger: '#DC2626',
+                        warning: '#EA580C',
+                        lowalarm: '#CA8A04',
+                        acceptable: '#059669'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #F1F5F9; border-radius: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #F8FAFC; color: #262B30; }
+        .plant-pill.active { background-color: #00A19C; color: #FFFFFF; border-color: #00A19C; box-shadow: 0 1px 3px rgba(0,161,156,0.3); }
+        .plant-pill.active span { background-color: #FFFFFF; color: #007A76; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-40">
+        <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap justify-between items-center py-3 gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="bg-petronas text-white h-11 w-11 rounded-xl flex items-center justify-center shadow-sm">
+                        <i class="fas fa-wave-square text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-bold text-lg sm:text-xl text-charcoal leading-tight">GDCP Cooling Tower Vibration Dashboard</h1>
+                            <span class="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-petronasLight text-petronasDark border border-petronas/20">Apr – Sep 2026</span>
+                        </div>
+                        <p class="text-xs text-gray-500">Vibration Velocity (1–1000 Hz, mm/s RMS) &amp; Demodulation (500–25600 Hz, g P-P) • Routine Report Baseline (90 Assets)</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button type="button" onclick="window.print()" class="text-xs sm:text-sm font-semibold border border-gray-300 text-gray-700 hover:bg-gray-50 px-3 py-2 rounded-lg transition">
+                        <i class="fas fa-print mr-1.5"></i> Print
+                    </button>
+                    <a href="https://gdcp.ycloudx.com/app/Home" target="_blank" rel="noopener noreferrer" class="text-xs sm:text-sm font-semibold bg-petronas hover:bg-petronasDark text-white px-4 py-2 rounded-lg transition shadow-sm flex items-center">
+                        <i class="fas fa-external-link-alt mr-1.5"></i> Open CMMS
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-gray-50/90 border-t border-gray-200 px-4 sm:px-6 lg:px-8 py-2.5">
+            <div class="max-w-screen-2xl mx-auto flex items-center gap-2 overflow-x-auto custom-scrollbar">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-500 mr-1 shrink-0"><i class="fas fa-industry mr-1 text-petronas"></i> Plant Area:</span>
+                <button type="button" data-plant="All" onclick="setPlantFilter('All')" class="plant-pill active px-3.5 py-1.5 rounded-full border border-gray-300 text-xs sm:text-sm font-bold text-gray-700 transition whitespace-nowrap">
+                    All Plants <span class="bg-gray-200 text-gray-800 text-xs ml-1 px-2 py-0.5 rounded-full" id="count-All">90</span>
+                </button>
+                <button type="button" data-plant="PJ1" onclick="setPlantFilter('PJ1')" class="plant-pill px-3.5 py-1.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-100 transition whitespace-nowrap">
+                    PJ1 <span class="bg-gray-200 text-gray-800 text-xs ml-1 px-2 py-0.5 rounded-full" id="count-PJ1">41</span>
+                </button>
+                <button type="button" data-plant="PJ2" onclick="setPlantFilter('PJ2')" class="plant-pill px-3.5 py-1.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-100 transition whitespace-nowrap">
+                    PJ2 <span class="bg-gray-200 text-gray-800 text-xs ml-1 px-2 py-0.5 rounded-full" id="count-PJ2">19</span>
+                </button>
+                <button type="button" data-plant="PJ3" onclick="setPlantFilter('PJ3')" class="plant-pill px-3.5 py-1.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-100 transition whitespace-nowrap">
+                    PJ3 <span class="bg-gray-200 text-gray-800 text-xs ml-1 px-2 py-0.5 rounded-full" id="count-PJ3">12</span>
+                </button>
+                <button type="button" data-plant="PICC" onclick="setPlantFilter('PICC')" class="plant-pill px-3.5 py-1.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-100 transition whitespace-nowrap">
+                    PICC <span class="bg-gray-200 text-gray-800 text-xs ml-1 px-2 py-0.5 rounded-full" id="count-PICC">10</span>
+                </button>
+                <button type="button" data-plant="WP" onclick="setPlantFilter('WP')" class="plant-pill px-3.5 py-1.5 rounded-full border border-gray-300 bg-white text-xs sm:text-sm font-bold text-gray-700 hover:bg-gray-100 transition whitespace-nowrap">
+                    WP <span class="bg-gray-200 text-gray-800 text-xs ml-1 px-2 py-0.5 rounded-full" id="count-WP">8</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-screen-2xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+            <div onclick="setStatusFilter('All')" id="card-All" class="status-card cursor-pointer bg-white border-2 border-petronas rounded-xl p-4 shadow-sm hover:shadow transition">
+                <div class="flex justify-between items-center">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Total (<span id="lblPlant">All</span>)</span>
+                    <i class="fas fa-layer-group text-petronas"></i>
+                </div>
+                <p class="text-2xl sm:text-3xl font-extrabold text-charcoal mt-1" id="kpi-total">90</p>
+                <p class="text-[11px] text-gray-500 mt-1">Monitored tags</p>
+            </div>
+
+            <div onclick="setStatusFilter('Danger')" id="card-Danger" class="status-card cursor-pointer bg-white border border-gray-200 border-l-4 border-l-danger rounded-xl p-4 shadow-sm hover:shadow transition">
+                <div class="flex justify-between items-center">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-danger">Danger</span>
+                    <i class="fas fa-exclamation-triangle text-danger"></i>
+                </div>
+                <p class="text-2xl sm:text-3xl font-extrabold text-danger mt-1" id="kpi-danger">7</p>
+                <p class="text-[11px] text-gray-500 mt-1">Immediate action</p>
+            </div>
+
+            <div onclick="setStatusFilter('High Alarm')" id="card-High Alarm" class="status-card cursor-pointer bg-white border border-gray-200 border-l-4 border-l-warning rounded-xl p-4 shadow-sm hover:shadow transition">
+                <div class="flex justify-between items-center">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-warning">High Alarm</span>
+                    <i class="fas fa-bell text-warning"></i>
+                </div>
+                <p class="text-2xl sm:text-3xl font-extrabold text-warning mt-1" id="kpi-high">15</p>
+                <p class="text-[11px] text-gray-500 mt-1">Elevated / action</p>
+            </div>
+
+            <div onclick="setStatusFilter('Low Alarm')" id="card-Low Alarm" class="status-card cursor-pointer bg-white border border-gray-200 border-l-4 border-l-lowalarm rounded-xl p-4 shadow-sm hover:shadow transition">
+                <div class="flex justify-between items-center">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-lowalarm">Low Alarm</span>
+                    <i class="fas fa-exclamation-circle text-lowalarm"></i>
+                </div>
+                <p class="text-2xl sm:text-3xl font-extrabold text-lowalarm mt-1" id="kpi-low">42</p>
+                <p class="text-[11px] text-gray-500 mt-1">Watch / trend</p>
+            </div>
+
+            <div onclick="setStatusFilter('Acceptable')" id="card-Acceptable" class="status-card cursor-pointer bg-white border border-gray-200 border-l-4 border-l-acceptable rounded-xl p-4 shadow-sm hover:shadow transition">
+                <div class="flex justify-between items-center">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-acceptable">Acceptable</span>
+                    <i class="fas fa-check-circle text-acceptable"></i>
+                </div>
+                <p class="text-2xl sm:text-3xl font-extrabold text-acceptable mt-1" id="kpi-acc">22</p>
+                <p class="text-[11px] text-gray-500 mt-1">Normal operation</p>
+            </div>
+
+            <div onclick="setStatusFilter('Not Running')" id="card-Not Running" class="status-card cursor-pointer bg-white border border-gray-200 border-l-4 border-l-gray-400 rounded-xl p-4 shadow-sm hover:shadow transition">
+                <div class="flex justify-between items-center">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-gray-600">Not Running</span>
+                    <i class="fas fa-power-off text-gray-400"></i>
+                </div>
+                <p class="text-2xl sm:text-3xl font-extrabold text-gray-700 mt-1" id="kpi-nr">4</p>
+                <p class="text-[11px] text-gray-500 mt-1">Stopped / UM</p>
+            </div>
+        </div>
+
+        <div id="activeFilterBar" class="hidden bg-petronasLight border border-petronas/30 rounded-xl px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 text-sm">
+            <div class="flex items-center gap-2 text-charcoal font-medium">
+                <i class="fas fa-filter text-petronas"></i>
+                <span>Active Filters: <strong id="filterSummaryText">All Plants • All Statuses</strong></span>
+            </div>
+            <button type="button" onclick="resetAllFilters()" class="text-xs font-bold text-petronasDark hover:underline">
+                <i class="fas fa-times-circle mr-1"></i> Reset Filters
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <aside class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-[740px]">
+                <div class="p-4 border-b border-gray-100">
+                    <div class="flex justify-between items-center mb-2.5">
+                        <h2 class="font-bold text-base text-charcoal">Equipment Directory</h2>
+                        <span class="text-xs font-semibold text-gray-500" id="listCountLabel">90 tags</span>
+                    </div>
+                    <div class="relative">
+                        <input type="text" id="searchInput" oninput="renderAssetList()" placeholder="Search tag, area, or fault..." class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-petronas focus:ring-1 focus:ring-petronas">
+                        <i class="fas fa-search absolute left-3 top-2.5 text-gray-400 text-sm"></i>
+                    </div>
+                </div>
+                <div class="flex-grow overflow-y-auto custom-scrollbar p-2.5 space-y-1.5" id="assetList"></div>
+            </aside>
+
+            <div class="lg:col-span-8 space-y-6 flex flex-col">
+
+                <section class="bg-white rounded-xl p-5 shadow-sm border border-gray-200 space-y-4">
+                    <div class="flex flex-wrap justify-between items-start gap-4 border-b border-gray-100 pb-4">
+                        <div class="flex items-center gap-3.5">
+                            <div class="h-12 w-12 rounded-xl flex items-center justify-center bg-gray-100 text-xl" id="profileIconBox">
+                                <i class="fas fa-fan text-petronas" id="profileIcon"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2.5 flex-wrap">
+                                    <h2 class="text-2xl font-extrabold text-charcoal" id="profileId">-</h2>
+                                    <span id="profileStatusBadge" class="px-3 py-0.5 rounded-full text-xs font-bold border uppercase">-</span>
+                                </div>
+                                <p class="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+                                    Plant: <strong class="text-charcoal" id="profileArea">-</strong> •
+                                    Part: <strong class="text-charcoal" id="profilePart">-</strong> •
+                                    Report Date: <strong class="text-charcoal" id="profileDate">-</strong>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col sm:items-end gap-2">
+                            <a id="cmmsActionBtn" href="https://gdcp.ycloudx.com/app/Home" target="_blank" rel="noopener noreferrer" onclick="copyWorkOrderContext()" class="bg-petronas hover:bg-petronasDark text-white font-semibold py-2 px-4 rounded-lg shadow-sm transition text-xs sm:text-sm flex items-center">
+                                <i class="fas fa-wrench mr-2"></i> Issue Work Order (CMMS)
+                            </a>
+                            <span class="text-[11px] text-gray-500" id="copyFeedback">Click to open CMMS &amp; copy tag summary</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div class="bg-gray-50 rounded-lg p-3.5 border border-gray-100">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1">Inspection Findings</p>
+                            <p class="text-charcoal leading-relaxed" id="profileFindings">-</p>
+                        </div>
+                        <div class="bg-petronasLight/50 rounded-lg p-3.5 border border-petronas/20">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-petronasDark mb-1">Short / Long-Term Recommendation</p>
+                            <p class="text-charcoal leading-relaxed" id="profileRec">-</p>
+                            <p class="text-xs text-gray-600 mt-1.5 hidden" id="profileRemarkWrap"><strong class="text-charcoal">Remark:</strong> <span id="profileRemark"></span></p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="bg-white rounded-xl p-5 shadow-sm border border-gray-200 flex-grow flex flex-col">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+                        <div>
+                            <h2 class="font-bold text-base sm:text-lg text-charcoal">Historical Vibration &amp; Demodulation Trend</h2>
+                            <p class="text-xs text-gray-500">Left axis: Velocity (mm/s RMS) with ISO 10816 zone bands • Right axis: Demodulation (g P-P)</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" id="btnH" onclick="toggleDataset('H')" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-petronas text-white transition">Horiz (H/X)</button>
+                            <button type="button" id="btnV" onclick="toggleDataset('V')" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-petronas text-white transition">Vert (V/Y)</button>
+                            <button type="button" id="btnA" onclick="toggleDataset('A')" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-petronas text-white transition">Axial (A/Z)</button>
+                            <button type="button" id="btnD" onclick="toggleDataset('D')" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-charcoal text-white transition">Demod (g)</button>
+                        </div>
+                    </div>
+                    <div class="relative h-[300px] w-full flex-grow">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-gray-100 bg-gray-50 flex flex-wrap justify-between items-center gap-2">
+                <h2 class="font-bold text-base text-charcoal">
+                    <i class="fas fa-table mr-2 text-petronas"></i> Historical Readings — <span id="histTableTitle" class="text-petronasDark">-</span>
+                </h2>
+                <span class="text-xs text-gray-500">Values from workbook tabs (mm/s RMS &amp; g P-P)</span>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-600 uppercase bg-gray-100 border-b border-gray-200">
+                        <tr>
+                            <th class="px-4 py-3">Survey Date</th>
+                            <th class="px-4 py-3">Horiz / X (mm/s)</th>
+                            <th class="px-4 py-3">Vert / Y (mm/s)</th>
+                            <th class="px-4 py-3">Axial / Z (mm/s)</th>
+                            <th class="px-4 py-3">Demodulation (g P-P)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody" class="divide-y divide-gray-100 text-charcoal"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <section class="lg:col-span-5 bg-white rounded-xl p-5 shadow-sm border border-gray-200 flex flex-col">
+                <div class="mb-3">
+                    <h2 class="font-bold text-base sm:text-lg text-charcoal">Top 10 Peak Velocity (<span id="lblChartPlant">All Plants</span>)</h2>
+                    <p class="text-xs text-gray-500">Highest recorded mm/s RMS for active/monitored tags in current filter</p>
+                </div>
+                <div class="h-[290px] relative flex-grow">
+                    <canvas id="top10Chart"></canvas>
+                </div>
+            </section>
+
+            <section class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col">
+                <div class="px-5 py-3.5 border-b border-gray-100 bg-red-50/70 flex justify-between items-center">
+                    <h2 class="font-bold text-base sm:text-lg text-danger">
+                        <i class="fas fa-clipboard-check mr-2"></i> Priority Action Items (Danger &amp; High Alarm)
+                    </h2>
+                    <span class="text-xs font-bold text-danger" id="actionCountLabel">0 items</span>
+                </div>
+                <div class="overflow-auto max-h-[310px] custom-scrollbar">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs text-gray-600 uppercase bg-gray-50 sticky top-0 border-b border-gray-200">
+                            <tr>
+                                <th class="px-4 py-2.5">Tag</th>
+                                <th class="px-4 py-2.5">Area</th>
+                                <th class="px-4 py-2.5">Status</th>
+                                <th class="px-4 py-2.5">Recommended Action</th>
+                                <th class="px-4 py-2.5 text-right">CMMS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="actionTableBody" class="divide-y divide-gray-100 text-charcoal"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <script>
+        const ASSETS_DATA = [{"id": "0231B1", "area": "PJ2", "part": "Fan", "date": "13th June 2026", "statusRaw": "Danger", "status": "Danger", "findings": "Danger vibration level at 18 mm/s RMS suspected from fan blade frequency and resonance. Alarm demodulation level at 4.6 g's suspected from gearbox lubrication issue", "rec": "1) to check condition of fan blade. 2) to add more blade (possibly 6) to reduce the resonance effect 3) to check and replace the gearbox oil", "remark": "", "maxLatest": 18.19, "latestDemod": 4.6, "history": [{"date": "19th Dec 2020", "vH": 9.23, "vV": 10.4, "vA": 4.36, "dH": 0.55}, {"date": "19th June 2021", "vH": 5.91, "vV": 10.2, "vA": 6.63, "dH": 0.51}, {"date": "4th Nov 2023", "vH": null, "vV": null, "vA": null, "dH": 0.64}, {"date": "12nd May 2024", "vH": 6.92, "vV": 15.9, "vA": 6.28, "dH": 0.64}, {"date": "12nd Oct 2024", "vH": 10.1, "vV": 15.9, "vA": 7.79, "dH": 0.42}, {"date": "4th May 2025", "vH": 7.24, "vV": 16.8, "vA": 4.66, "dH": 0.36}, {"date": "14th June 2026", "vH": 6.56, "vV": 18.19, "vA": 4.41, "dH": 0.54}]}, {"id": "0231A1", "area": "PJ2", "part": "Fan", "date": "13th June 2026", "statusRaw": "Danger", "status": "Danger", "findings": "Danger vibration level at 14.72 mm/s RMS suspected from fan blade frequency", "rec": "1) to check condition of fan blade 2) to change the fan blade number from 4 to 5 or 6 blade", "remark": "to confirm blade number by Nasir on 19th June 2026", "maxLatest": 14.81, "latestDemod": 0.7, "history": [{"date": "19th Dec 2020", "vH": 6.61, "vV": 2.78, "vA": 3.92, "dH": 1.32}, {"date": "19th June 2021", "vH": 4.29, "vV": 4.61, "vA": 6.01, "dH": 1.16}, {"date": "4th Nov 2023", "vH": 20.5, "vV": 7.23, "vA": 13.2, "dH": 1.05}, {"date": "12nd May 2024", "vH": 10.0, "vV": 4.14, "vA": 10.4, "dH": 1.25}, {"date": "12nd Oct 2024", "vH": 10.3, "vV": 5.19, "vA": 6.61, "dH": 0.79}, {"date": "4th May 2025", "vH": 6.33, "vV": 5.29, "vA": 6.41, "dH": 0.73}, {"date": "13th June 2026", "vH": 14.81, "vV": 3.77, "vA": 6.46, "dH": 0.7}]}, {"id": "CT0230B1", "area": "PJ1", "part": "Structural and gearbox", "date": "12th July 2026", "statusRaw": "Danger", "status": "Danger", "findings": "Danger vibration level at 19.8 mm/s RMS suspected from structural and gearbox issue. Alarm demodulation level at 4.57 suspected from gearbox issue", "rec": "1) to do drive shaft balancing 2) to check condition of structural for any loose or weak support 3) to strengthen the motor platform if step (1) does not reduce the vibration level 4) to check the gearbox oil condition and level 5)  to replace the gearbox if step (4) does not reduce the vibration level", "remark": "Not a clear phase to pin point at imbalance issue but worth it to try to do balancing", "maxLatest": 19.8, "latestDemod": 2.07, "history": [{"date": "20th Dec 2020", "vH": 3.03, "vV": 4.5, "vA": 3.31, "dH": 1.46}, {"date": "3rd July 2021", "vH": 3.72, "vV": 5.36, "vA": 4.69, "dH": 0.74}, {"date": "24th Sept 2023", "vH": 4.13, "vV": 6.75, "vA": 4.5, "dH": 1.63}, {"date": "4th May 2024", "vH": 8.68, "vV": 3.81, "vA": 5.11, "dH": 1.3}, {"date": "10th Nov 2024", "vH": 4.87, "vV": 6.86, "vA": 3.57, "dH": 1.62}, {"date": "20th Apr 2025", "vH": 4.32, "vV": 10.5, "vA": 5.72, "dH": 1.28}, {"date": "12th July 2026", "vH": 8.24, "vV": 19.8, "vA": 7.35, "dH": 2.07}]}, {"id": "CT0201B1", "area": "PJ3", "part": "Structural", "date": "8th July 2026", "statusRaw": "Danger", "status": "Danger", "findings": "Danger vibration level at 13.39 mm/s RMS suspected from structural", "rec": "1) to check condition of structural for any loose or weak support 2) to strengthen the motor and gearbox platform", "remark": "", "maxLatest": 13.39, "latestDemod": 0.49, "history": [{"date": "14th Dec 2021", "vH": 8.54, "vV": 11.9, "vA": 2.3, "dH": 0.27}, {"date": "9th Dec 2022", "vH": 6.15, "vV": 6.53, "vA": 1.5, "dH": 0.24}, {"date": "22nd May 2023", "vH": 3.96, "vV": 2.57, "vA": 2.65, "dH": 0.49}, {"date": "9th Nov 2023", "vH": 15.1, "vV": 14.4, "vA": 1.93, "dH": 0.47}, {"date": "24th Apr 2024", "vH": 20.0, "vV": 9.77, "vA": 2.44, "dH": 0.49}, {"date": "9th Oct 2024", "vH": 5.33, "vV": 3.43, "vA": 2.02, "dH": 0.42}, {"date": "7th May 2025", "vH": 7.11, "vV": 2.57, "vA": 1.89, "dH": 1.48}, {"date": "8th July 2026", "vH": 4.68, "vV": 1.71, "vA": 1.68, "dH": 0.49}]}, {"id": "CT'0201D2", "area": "PJ3", "part": "Structural", "date": "8th July 2026", "statusRaw": "Danger", "status": "Danger", "findings": "Danger vibration level at 11.9 mm/s RMS suspected from structural", "rec": "1) to check condition of structural for any loose or weak support 2) to strengthen the gearbox platform", "remark": "", "maxLatest": 11.9, "latestDemod": 0.77, "history": [{"date": "9th Dec 2021", "vH": 11.2, "vV": 11.9, "vA": 5.43, "dH": 0.21}, {"date": "13th Dec 2022", "vH": 2.28, "vV": 2.31, "vA": 2.97, "dH": 1.68}, {"date": "22nd May 2023", "vH": 3.38, "vV": 1.74, "vA": 2.39, "dH": 1.24}, {"date": "9th Nov 2023", "vH": 2.27, "vV": 3.65, "vA": 3.99, "dH": 0.99}, {"date": "24th Apr 2024", "vH": 3.03, "vV": 1.77, "vA": 4.07, "dH": 1.16}, {"date": "9th Oct 2024", "vH": 3.69, "vV": 1.62, "vA": 3.19, "dH": 1.88}, {"date": "7th May 2025", "vH": 2.91, "vV": 2.71, "vA": 3.45, "dH": 1.15}, {"date": "8th July 2026", "vH": 2.79, "vV": 2.88, "vA": 4.25, "dH": 0.77}]}, {"id": "CT0220A3", "area": "PJ1", "part": "Belting", "date": "11th July 2026", "statusRaw": "Danger", "status": "Danger", "findings": "Not running - belt detached", "rec": "1) to fix the v-belt", "remark": "", "maxLatest": 3.88, "latestDemod": 0.21, "history": [{"date": "11th Nov 2023", "vH": 3.68, "vV": 3.97, "vA": 2.08, "dH": 0.84}, {"date": "6th May 2024", "vH": 3.49, "vV": 2.69, "vA": 1.84, "dH": 0.74}, {"date": "10th Nov 2024", "vH": 3.6, "vV": 2.92, "vA": 2.72, "dH": 0.85}, {"date": "24th May 2025", "vH": 2.65, "vV": 3.88, "vA": 2.49, "dH": 0.21}]}, {"id": "CT0260B2", "area": "PJ1", "part": "Gearbox", "date": "12th July 2026", "statusRaw": "Danger", "status": "Danger", "findings": "Danger vibration level at 14.1 mm/s RMS suspected from gearbox issue", "rec": "1) to check the gearbox oil condition and level and do replacement if it is not in good condition 2) to replace the gearbox if step (1) does not reduce the vibration level", "remark": "", "maxLatest": 14.1, "latestDemod": 2.84, "history": [{"date": "19th Dec 2020", "vH": 1.72, "vV": 4.3, "vA": 3.23, "dH": 1.58}, {"date": "27th Mar 2021", "vH": 3.52, "vV": 1.52, "vA": 3.23, "dH": 1.74}, {"date": "9th Oct 2022", "vH": 3.75, "vV": 2.04, "vA": 3.8, "dH": 1.48}, {"date": "23rd Sept 2023", "vH": 4.48, "vV": 1.67, "vA": 5.47, "dH": 1.9}, {"date": "5th May 2024", "vH": 4.71, "vV": 1.94, "vA": 4.63, "dH": 1.37}, {"date": "9th Nov 2024", "vH": 2.72, "vV": 1.4, "vA": 3.45, "dH": 1.61}, {"date": "20th Nov 2025", "vH": 2.64, "vV": 1.83, "vA": 3.95, "dH": 1.52}, {"date": "12th July 2026", "vH": 8.2, "vV": 1.63, "vA": 3.59, "dH": 2.84}]}, {"id": "CT0211G", "area": "WP", "part": "Pulley", "date": "10th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 10.9 mm/s RMS suspected from pulley misalignment and structural", "rec": "1) to do pulley alignment 2) to strengthen motor platform if step (1) does not reduce the vibration level", "remark": "", "maxLatest": 10.9, "latestDemod": 0.69, "history": [{"date": "30th Oct 2023", "vH": 3.09, "vV": 1.52, "vA": 2.25, "dH": 0.44}, {"date": "18th Apr 2024", "vH": 6.62, "vV": 1.72, "vA": 1.82, "dH": 0.99}, {"date": "10th Oct 2024", "vH": 5.07, "vV": 1.7, "vA": 1.37, "dH": 0.79}, {"date": "9th May 2025", "vH": 14.3, "vV": 2.0, "vA": 2.03, "dH": 1.62}, {"date": "10th July 2026", "vH": 10.9, "vV": 2.59, "vA": 3.3, "dH": 0.69}]}, {"id": "CT0211H", "area": "WP", "part": "Pulley", "date": "10th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 9 mm/s RMS suspected from pulley misalignment and structural", "rec": "1) to do pulley alignment 2) to strengthen motor platform if step (1) does not reduce the vibration level", "remark": "", "maxLatest": 9.0, "latestDemod": 0.7, "history": [{"date": "30th Oct 2023", "vH": 3.97, "vV": 1.99, "vA": 3.2, "dH": 0.32}, {"date": "16th May 2024", "vH": 8.99, "vV": 1.66, "vA": 2.03, "dH": 1.1}, {"date": "10th Oct 2024", "vH": 6.7, "vV": 1.85, "vA": 1.78, "dH": 0.49}, {"date": "9th May 2025", "vH": 15.6, "vV": 2.28, "vA": 2.24, "dH": 1.34}, {"date": "10th July 2026", "vH": 8.79, "vV": 1.87, "vA": 2.64, "dH": 0.7}]}, {"id": "CT0260A1", "area": "PJ1", "part": "Gearbox", "date": "12th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 8.51 mm/s RMS suspected from gearbox issue", "rec": "1) to check the gearbox oil condition and level and do replacement if it is not in good condition 2) to replace the gearbox if step (1) does not reduce the vibration level", "remark": "drive march gelong march pastu dah tukar drive shaft tukar 14th June 2025 result vibration still 8 kat vertica g's ok", "maxLatest": 8.51, "latestDemod": 1.67, "history": [{"date": "19th Dec 2020", "vH": 2.62, "vV": 2.11, "vA": 2.25, "dH": 1.24}, {"date": "27th march 2021", "vH": 1.97, "vV": 2.81, "vA": 2.55, "dH": 0.75}, {"date": "9th Oct 2022", "vH": 2.0, "vV": 4.14, "vA": 2.55, "dH": 0.77}, {"date": "23rd Sept 2023", "vH": 5.84, "vV": 8.36, "vA": 4.48, "dH": 0.46}, {"date": "5th May 2024", "vH": 6.12, "vV": 8.41, "vA": 2.43, "dH": 0.55}, {"date": "9th Nov 2024", "vH": 5.76, "vV": 7.69, "vA": 2.11, "dH": 0.45}, {"date": "19th Apr 2025", "vH": 4.19, "vV": 7.95, "vA": 2.4, "dH": 0.8}, {"date": "12th July 2026", "vH": 2.36, "vV": 3.31, "vA": 3.0, "dH": 1.67}]}, {"id": "CT0260A2", "area": "PJ1", "part": "Fan", "date": "12th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration and demodulation level at 8.57 mm/s RMS and 5.07 g's suspected from imbalance and gearbox looseness", "rec": "1) to check the gearbox oil level 2)  to remake the gearbox input shaft/housing 3) to do drive shaft balancing", "remark": "", "maxLatest": 8.58, "latestDemod": 5.07, "history": [{"date": "19th Dec 2020", "vH": 1.82, "vV": 5.82, "vA": 4.78, "dH": 1.27}, {"date": "27th Mar 2021", "vH": 5.28, "vV": 2.43, "vA": 5.91, "dH": 1.46}, {"date": "9th Oct 2022", "vH": 5.13, "vV": 5.4, "vA": 3.8, "dH": 2.81}, {"date": "23rd Sept 2023", "vH": 8.05, "vV": 6.55, "vA": 4.5, "dH": 1.2}, {"date": "5th May 2024", "vH": 7.92, "vV": 4.28, "vA": 3.64, "dH": 1.26}, {"date": "9th Nov 2024", "vH": 7.49, "vV": 6.11, "vA": 4.94, "dH": 1.35}, {"date": "20th Apr 2025", "vH": 8.48, "vV": 5.82, "vA": 3.64, "dH": 1.35}, {"date": "12th July 2026", "vH": 8.58, "vV": 8.05, "vA": 1.94, "dH": 4.23}]}, {"id": "0230E", "area": "PJ2", "part": "Drive shaft and misalignment", "date": "13th June 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 9.2 mm/s RMS suspected from misalignment and bent shaft", "rec": "1) to check coupling alignment 2) to check for bend shaft", "remark": "", "maxLatest": 9.2, "latestDemod": 0.0, "history": [{"date": "10th June 2021", "vH": 3.52, "vV": 3.26, "vA": null, "dH": 0.94}, {"date": "2nd Jan 2021", "vH": 4.34, "vV": 6.18, "vA": 5.02, "dH": 0.94}, {"date": "23rd Jan 2022", "vH": 4.54, "vV": 5.29, "vA": 5.88, "dH": 5.19}, {"date": "4th Nov 2023", "vH": 5.09, "vV": 6.15, "vA": 6.38, "dH": 0.09}, {"date": "11st May 2024", "vH": 3.24, "vV": 4.13, "vA": 6.39, "dH": 0.81}, {"date": "12nd Oct 2024", "vH": 3.77, "vV": 7.81, "vA": 7.39, "dH": 0.96}, {"date": "3rd May 2025", "vH": 2.58, "vV": 4.62, "vA": 5.51, "dH": 1.24}, {"date": "13th June 2026", "vH": 2.56, "vV": 4.32, "vA": 5.79, "dH": null}]}, {"id": "0231B2", "area": "PJ2", "part": "Drive shaft and structural", "date": "13th June 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration and demodulation level at 7.48 mm/s RMS suspected from resonance and drive shaft imbalance", "rec": "1) to do drive shaft balancing 2) to strenghten the motor structure", "remark": "", "maxLatest": 7.53, "latestDemod": 1.21, "history": [{"date": "19th Dec 2020", "vH": 11.8, "vV": 20.6, "vA": 6.76, "dH": 1.49}, {"date": "19th June 2021", "vH": 15.0, "vV": 15.5, "vA": 8.03, "dH": 1.1}, {"date": "4th Nov 2023", "vH": 18.4, "vV": 9.04, "vA": 3.99, "dH": 0.88}, {"date": "12nd Oct 2024", "vH": 8.46, "vV": 10.9, "vA": 4.84, "dH": 1.12}, {"date": "4th May 2025", "vH": 8.64, "vV": 8.57, "vA": 3.95, "dH": 1.03}, {"date": "14th June 2026", "vH": 7.53, "vV": 2.24, "vA": 2.14, "dH": 1.21}]}, {"id": "0230G", "area": "PJ2", "part": "Structure and turbulence", "date": "13th June 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 9.01 mm/s RMS suspected from turbulence and structural", "rec": "1) to strengthen motor platform 2) to adjust the blade angle", "remark": "", "maxLatest": 9.01, "latestDemod": 0.68, "history": [{"date": "19th June 2021", "vH": 3.29, "vV": 3.77, "vA": 5.04, "dH": 0.77}, {"date": "2nd Jan 2022", "vH": 4.75, "vV": 9.77, "vA": 5.04, "dH": 1.28}, {"date": "23rd Dec 2022", "vH": 3.73, "vV": 6.1, "vA": 6.05, "dH": 0.85}, {"date": "4th Nov 2023", "vH": 6.31, "vV": 7.1, "vA": 12.0, "dH": 0.51}, {"date": "11st May 2024", "vH": 4.67, "vV": 9.64, "vA": 12.7, "dH": 1.22}, {"date": "12nd Oct 2024", "vH": 5.37, "vV": 8.58, "vA": 11.1, "dH": 1.11}, {"date": "3rd May 2025", "vH": 4.71, "vV": 4.37, "vA": 5.53, "dH": 0.72}, {"date": "13th June 2026", "vH": 3.77, "vV": 5.49, "vA": 7.66, "dH": 0.68}]}, {"id": "CT0201C1", "area": "PJ3", "part": "Drive shaft", "date": "8th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 9.71 mm/s RMS suspected from imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 9.71, "latestDemod": 0.48, "history": [{"date": "13th Dec 2022", "vH": 6.02, "vV": 2.4, "vA": 1.44, "dH": 0.38}, {"date": "24th Apr 2024", "vH": 3.8, "vV": 3.25, "vA": 3.5, "dH": 0.32}, {"date": "9th Oct 2024", "vH": 6.52, "vV": 4.38, "vA": 8.38, "dH": 1.14}, {"date": "7th May 2025", "vH": 3.47, "vV": 4.33, "vA": 2.8, "dH": 0.48}, {"date": "13th Apr 2026", "vH": 4.13, "vV": 7.44, "vA": 2.96, "dH": 0.56}, {"date": "23rd Apr 2026", "vH": 10.2, "vV": 4.38, "vA": 4.18, "dH": 0.48}, {"date": "8th July 2026", "vH": 4.51, "vV": 5.28, "vA": 2.71, "dH": 0.48}]}, {"id": "CT0201B2", "area": "PJ3", "part": "Drive shaft", "date": "8th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 8.02 mm/s RMS suspected from drive shaft imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 8.02, "latestDemod": 0.85, "history": [{"date": "14th Dec 2021", "vH": 1.58, "vV": 2.76, "vA": 2.24, "dH": 0.44}, {"date": "9th Dec 2022", "vH": 2.85, "vV": 2.3, "vA": 2.35, "dH": 0.51}, {"date": "22nd May 2023", "vH": 9.35, "vV": 10.7, "vA": 2.34, "dH": 0.25}, {"date": "9th Nov 2023", "vH": 3.67, "vV": 3.67, "vA": 2.0, "dH": 0.37}, {"date": "24th Apr 2024", "vH": 4.09, "vV": 3.37, "vA": 1.85, "dH": 0.52}, {"date": "9th Oct 2024", "vH": 5.84, "vV": 2.18, "vA": 2.16, "dH": 0.44}, {"date": "7th May 2025", "vH": 3.45, "vV": 2.98, "vA": 1.54, "dH": 0.52}, {"date": "8th July 2026", "vH": 5.41, "vV": 2.58, "vA": 1.67, "dH": 0.85}]}, {"id": "CT0260D2", "area": "PJ1", "part": "Drive shaft and gearbox", "date": "12th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration and demodulation level at 8.37 mm/s RMS and 5.16 g's suspected from drive shaft imbalance and gearbox input shaft/housing worn out. Visual inspection reveals gearbox input shaft is leaking", "rec": "1) to do drive shaft balancing 2) to replace the gearbox", "remark": "", "maxLatest": 8.37, "latestDemod": 5.16, "history": [{"date": "27th Mar 2021", "vH": 1.91, "vV": 5.96, "vA": 2.38, "dH": 2.19}, {"date": "8th Oct 2022", "vH": 2.74, "vV": 4.82, "vA": 3.01, "dH": 1.82}, {"date": "23rd Sept 2023", "vH": 2.48, "vV": 5.63, "vA": 2.89, "dH": 1.57}, {"date": "5th May 2024", "vH": 3.78, "vV": 4.52, "vA": 2.65, "dH": 2.07}, {"date": "9th Nov 2024", "vH": 3.11, "vV": 4.8, "vA": 2.35, "dH": 1.16}, {"date": "20th Apr 2025", "vH": 4.89, "vV": 3.82, "vA": 3.06, "dH": 1.42}, {"date": "12th July 2026", "vH": 5.47, "vV": 8.37, "vA": 2.19, "dH": 1.2}]}, {"id": "CT0260E2", "area": "PJ1", "part": "Drive shaft", "date": "12th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 9.04 mm/s RMS suspected from drive shaft imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 9.04, "latestDemod": 1.36, "history": [{"date": "27th Mar 2021", "vH": 2.0, "vV": 1.02, "vA": 2.06, "dH": 0.72}, {"date": "8th Oct 2022", "vH": 3.39, "vV": 1.49, "vA": 4.04, "dH": 0.94}, {"date": "23rd Sept 2023", "vH": 4.49, "vV": 1.89, "vA": 2.34, "dH": 1.14}, {"date": "5th May 2024", "vH": 4.12, "vV": 2.65, "vA": 2.77, "dH": 1.27}, {"date": "9th Nov 2024", "vH": 3.71, "vV": 2.01, "vA": 2.95, "dH": 0.79}, {"date": "20th Apr 2025", "vH": 6.71, "vV": 1.36, "vA": 3.42, "dH": 0.86}, {"date": "12th July 2026", "vH": 9.04, "vV": 6.63, "vA": 4.68, "dH": 1.36}]}, {"id": "CT0251B1", "area": "PJ1", "part": "Drive shaft", "date": "11th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 10.8 mm/s RMS suspected from bend shaft", "rec": "1) to check for bend drive shaft", "remark": "", "maxLatest": 10.8, "latestDemod": 0.54, "history": [{"date": "13th May 2022*", "vH": 6.35, "vV": 7.33, "vA": 10.3, "dH": 0.44}, {"date": "13th May 2022*", "vH": 5.24, "vV": 3.04, "vA": 8.64, "dH": 0.44}, {"date": "14th May 2022**", "vH": null, "vV": null, "vA": null, "dH": 0.41}, {"date": "14th May 2022", "vH": 3.69, "vV": 2.67, "vA": 4.54, "dH": 0.41}, {"date": "5th May 2024", "vH": 3.0, "vV": 2.99, "vA": 4.24, "dH": 0.29}, {"date": "10th Nov 2024", "vH": 3.36, "vV": 3.69, "vA": 4.28, "dH": 0.42}, {"date": "17th Nov 2024", "vH": 4.17, "vV": 3.99, "vA": 4.49, "dH": 0.67}, {"date": "11th July 2026", "vH": 5.37, "vV": 3.51, "vA": 8.6, "dH": 0.54}]}, {"id": "CT0201D1", "area": "PJ3", "part": "Drive shaft", "date": "8th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 8.36 mm/s RMS suspected from imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 8.36, "latestDemod": 0.27, "history": [{"date": "9th Dec 2021", "vH": 2.43, "vV": 4.36, "vA": 2.3, "dH": 1.4}, {"date": "13th Dec 2022", "vH": 2.93, "vV": 2.0, "vA": 1.86, "dH": 0.29}, {"date": "22nd May 2023", "vH": 3.79, "vV": 2.83, "vA": 2.28, "dH": 0.51}, {"date": "9th Nov 2023", "vH": 3.24, "vV": 2.47, "vA": 1.89, "dH": 0.35}, {"date": "24th Apr 2024", "vH": 2.09, "vV": 3.13, "vA": 2.14, "dH": 0.3}, {"date": "9th Oct 2024", "vH": 5.63, "vV": 2.27, "vA": 2.53, "dH": 0.26}, {"date": "7th May 2025", "vH": 4.45, "vV": 3.29, "vA": 2.94, "dH": 0.53}, {"date": "8th July 2026", "vH": 4.5, "vV": 3.05, "vA": 3.46, "dH": 0.27}]}, {"id": "CT0260J2", "area": "PJ1", "part": "Structural and drive shaft", "date": "20th Apr 2025", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 8.4 mm/s RMS suspected from either structural or drive shaft imbalance", "rec": "1) to do drive shaft balancing 2) to check condition of structural for any loose or weak support 3) to strengthen the motor platform if step (1) does not reduce the vibration level", "remark": "", "maxLatest": 8.4, "latestDemod": 0.71, "history": [{"date": "16th Apr 2022", "vH": 5.44, "vV": 5.7, "vA": 3.82, "dH": 0.33}, {"date": "23rd Sept 2023", "vH": 7.85, "vV": 6.79, "vA": 3.6, "dH": 0.5}, {"date": "5th May 2024", "vH": 7.06, "vV": 6.74, "vA": 3.33, "dH": 0.4}, {"date": "9th Nov 2024", "vH": 5.8, "vV": 6.8, "vA": 3.74, "dH": 0.45}, {"date": "20th Apr 2025", "vH": 5.87, "vV": 5.58, "vA": 3.07, "dH": 0.28}, {"date": "12th July 2026", "vH": 3.14, "vV": 3.73, "vA": 2.36, "dH": 0.71}]}, {"id": "CT0220A4", "area": "PJ1", "part": "Belting", "date": "11th July 2026", "statusRaw": "High alarm", "status": "High Alarm", "findings": "Alarm vibration level at 7.7 mm/s RMS suspected from belt issue", "rec": "1) to replace the v-belt", "remark": "", "maxLatest": 7.7, "latestDemod": 1.58, "history": [{"date": "11th Nov 2023", "vH": 3.53, "vV": 3.13, "vA": 4.3, "dH": 0.18}, {"date": "6th May 2024", "vH": 3.23, "vV": 2.39, "vA": 2.74, "dH": 0.19}, {"date": "10th Nov 2024", "vH": 3.62, "vV": 3.43, "vA": 4.02, "dH": 0.31}, {"date": "24th May 2025", "vH": 3.99, "vV": 3.65, "vA": 3.69, "dH": 0.48}, {"date": "11th July 2026", "vH": 3.91, "vV": 5.07, "vA": 3.91, "dH": 1.58}]}, {"id": "CT0260F1", "area": "PJ1", "part": "Gearbox", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Danger vibration level at 4.3 mm/s RMS suspected from gearbox issue", "rec": "1) to check the gearbox oil condition and level 2) to do stop inspection of the gearbox internal 3) to replace the gearbox if step (1 and 2) does not reduce the vibration level", "remark": "", "maxLatest": 3.25, "latestDemod": 1.41, "history": [{"date": "27th Mar 2021", "vH": 2.44, "vV": 5.32, "vA": 1.89, "dH": 1.08}, {"date": "8th Oct 2022", "vH": 2.27, "vV": 3.63, "vA": 2.55, "dH": 1.11}, {"date": "23rd Sept 2023", "vH": 2.41, "vV": 6.45, "vA": 1.92, "dH": 1.01}, {"date": "5th May 2024", "vH": 2.29, "vV": 2.82, "vA": 3.49, "dH": 0.95}, {"date": "9th Nov 2024", "vH": 4.72, "vV": 9.46, "vA": 2.26, "dH": 1.3}, {"date": "20th Apr 2025", "vH": 5.27, "vV": 12.3, "vA": 4.93, "dH": 0.81}, {"date": "12th July 2026", "vH": 1.68, "vV": 2.24, "vA": 3.25, "dH": 1.41}]}, {"id": "CT0211F", "area": "WP", "part": "Pulley", "date": "10th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 7.16 mm/s RMS suspected from pulley misalignment and foundation", "rec": "1) to do pulley alignment 2) to strengthen motor platform if step (1) does not reduce the vibration level", "remark": "", "maxLatest": 6.88, "latestDemod": 0.77, "history": [{"date": "30th Oct 2023", "vH": 2.34, "vV": 1.31, "vA": 1.35, "dH": 0.38}, {"date": "18th Apr 2024", "vH": 9.28, "vV": 1.85, "vA": 2.6, "dH": 1.25}, {"date": "10th Oct 2024", "vH": 11.1, "vV": 2.52, "vA": 1.89, "dH": 0.73}, {"date": "8th May 2025", "vH": 15.3, "vV": 2.01, "vA": 2.06, "dH": 1.67}, {"date": "10th July 2026", "vH": 6.88, "vV": 1.99, "vA": 2.09, "dH": 0.77}]}, {"id": "CT0211E", "area": "WP", "part": "Pulley", "date": "10th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.44 mm/s RMS suspected from pulley misalignment and foundation", "rec": "1) to do pulley alignment 2) to strengthen motor platform if step (1) does not reduce the vibration level", "remark": "", "maxLatest": 1.87, "latestDemod": 0.57, "history": [{"date": "30th Oct 2023", "vH": 3.43, "vV": 2.45, "vA": 2.43, "dH": 0.32}, {"date": "18th Apr 2024", "vH": 6.08, "vV": 1.52, "vA": 1.78, "dH": 0.93}, {"date": "10th Oct 2024", "vH": 5.65, "vV": 1.6, "vA": 1.26, "dH": 0.86}, {"date": "9th May 2025", "vH": 13.5, "vV": 1.83, "vA": 2.24, "dH": 1.44}, {"date": "10th July 2026", "vH": 1.87, "vV": 1.11, "vA": 1.68, "dH": 0.57}]}, {"id": "CT0230A2", "area": "PJ1", "part": "Blade", "date": "11th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.42 mm/s RMS suspected from fan blade", "rec": "1) to check the fan blade condition", "remark": "", "maxLatest": 3.79, "latestDemod": 1.14, "history": [{"date": "3rd July 2021", "vH": 6.16, "vV": 12.1, "vA": 3.96, "dH": 1.09}, {"date": "27th Dec 2021", "vH": 1.81, "vV": 3.51, "vA": 3.91, "dH": 0.9}, {"date": "22nd Sept 2022", "vH": 2.41, "vV": 3.66, "vA": 3.21, "dH": 0.49}, {"date": "24th Sept 2023", "vH": 2.35, "vV": 3.71, "vA": 3.49, "dH": 0.65}, {"date": "4th May 2024", "vH": 3.79, "vV": 2.58, "vA": 3.17, "dH": 0.59}, {"date": "10th Nov 2024", "vH": 2.2, "vV": 3.3, "vA": 2.94, "dH": 0.73}, {"date": "20th Apr 2025", "vH": 2.08, "vV": 4.09, "vA": 3.24, "dH": 0.71}, {"date": "11th July 2026", "vH": 2.47, "vV": 3.79, "vA": 3.15, "dH": 1.14}]}, {"id": "CT0230E2", "area": "PJ1", "part": "Blade", "date": "11th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.15 mm/s RMS suspected from fan blade", "rec": "1) to check the fan blade condition", "remark": "", "maxLatest": 4.63, "latestDemod": 1.4, "history": [{"date": "20th Dec 2020", "vH": 2.2, "vV": 2.67, "vA": 4.27, "dH": 0.52}, {"date": "3rd July 2021", "vH": 2.44, "vV": 5.19, "vA": 5.39, "dH": 0.7}, {"date": "9th Oct 2022", "vH": 2.02, "vV": 2.27, "vA": 3.43, "dH": 0.8}, {"date": "24th Sept 2023", "vH": 4.44, "vV": 7.44, "vA": 4.52, "dH": 0.91}, {"date": "4th May 2024", "vH": 7.71, "vV": 2.96, "vA": 5.09, "dH": 0.93}, {"date": "10th Nov 2024", "vH": 5.66, "vV": 9.4, "vA": 5.83, "dH": 1.1}, {"date": "20th Apr 2025", "vH": 4.97, "vV": 9.75, "vA": 4.96, "dH": 0.74}, {"date": "11th July 2026", "vH": 1.77, "vV": 2.31, "vA": 4.63, "dH": 1.4}]}, {"id": "0220A", "area": "PJ2", "part": "Drive shaft", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration at 4.96 mm/s RMS suspected from drive shaft imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 4.99, "latestDemod": 3.12, "history": [{"date": "19th June 2021", "vH": 6.89, "vV": 2.75, "vA": 7.91, "dH": 1.93}, {"date": "2nd Jan 2022", "vH": 5.52, "vV": 4.46, "vA": 7.64, "dH": 3.62}, {"date": "5th Nov 2023", "vH": 11.5, "vV": 4.75, "vA": 9.11, "dH": 3.88}, {"date": "12nd May 2024", "vH": 6.92, "vV": 4.47, "vA": 9.26, "dH": 4.72}, {"date": "12nd Oct 2024", "vH": 9.13, "vV": 5.04, "vA": 10.3, "dH": 3.95}, {"date": "4th May 2025", "vH": 7.57, "vV": 3.15, "vA": 10.4, "dH": 3.69}, {"date": "13th June 2026", "vH": 4.99, "vV": 3.41, "vA": 2.25, "dH": 3.12}]}, {"id": "CT'0201C2", "area": "PJ3", "part": "Coupling and gearbox", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration and demodulation level at 6.78 mm/s RMS and 5.24 g's suspected from input shaft/housing of gearbox loose and misalignment", "rec": "1) to do coupling alignment 2) to check the gearbox input condition for any sign of looseness 3) to prepare spare gearbox", "remark": "", "maxLatest": 4.87, "latestDemod": 0.66, "history": [{"date": "13th Dec 2022", "vH": 6.95, "vV": 1.92, "vA": 3.94, "dH": 0.84}, {"date": "9th Nov 2023", "vH": 5.83, "vV": 5.91, "vA": 5.33, "dH": 0.49}, {"date": "24th Apr 2024", "vH": 10.6, "vV": 3.38, "vA": 4.48, "dH": 0.51}, {"date": "9th Oct 2024", "vH": 4.55, "vV": 2.03, "vA": 2.55, "dH": 0.6}, {"date": "7th May 2025", "vH": 6.08, "vV": 1.23, "vA": 2.44, "dH": 0.6}, {"date": "8th July 2026", "vH": 4.87, "vV": 2.06, "vA": 3.2, "dH": 0.66}]}, {"id": "CT0201E2", "area": "PJ3", "part": "Drive shaft", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration and demodulation level at 6.12 mm/s RMS and 6.46 g's  suspected from drive shaft imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 2.71, "latestDemod": 0.42, "history": [{"date": "2nd July 2021", "vH": 2.08, "vV": 1.44, "vA": 1.14, "dH": 0.63}, {"date": "13th Dec 2022", "vH": 4.07, "vV": 1.29, "vA": 1.85, "dH": 0.53}, {"date": "22nd May 2023", "vH": 2.28, "vV": 1.89, "vA": 4.54, "dH": 0.36}, {"date": "9th Nov 2023", "vH": 2.4, "vV": 1.49, "vA": 3.92, "dH": 0.48}, {"date": "24th Apr 2024", "vH": 4.29, "vV": 1.95, "vA": 1.96, "dH": 0.55}, {"date": "9th Oct 2024", "vH": 6.11, "vV": 2.4, "vA": 1.96, "dH": 0.45}, {"date": "7th May 2025", "vH": 2.3, "vV": 1.14, "vA": 2.41, "dH": 0.58}, {"date": "8th July 2026", "vH": 2.4, "vV": 1.21, "vA": 2.71, "dH": 0.42}]}, {"id": "CT0260B1", "area": "PJ1", "part": "Drive shaft and gearbox", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration and demodulation level at 6.06 mm/s RMS and 5.41 g's suspected from drive shaft imbalance and gearbox issue", "rec": "1) to do drive shaft balancing 2) to check the gearbox input condition for any sign of looseness 3) to do stop inspection of the gearbox internal 4)  to prepare spare gearbox", "remark": "", "maxLatest": 5.07, "latestDemod": 1.7, "history": [{"date": "19th Dec 2020", "vH": 5.94, "vV": 3.8, "vA": 3.06, "dH": 1.17}, {"date": "27th Mar 2021", "vH": 2.4, "vV": 5.84, "vA": 3.31, "dH": 1.6}, {"date": "9th Oct 2022", "vH": 3.25, "vV": 3.9, "vA": 4.45, "dH": 1.08}, {"date": "23rd Sept 2023", "vH": 10.7, "vV": 14.6, "vA": 5.97, "dH": 1.1}, {"date": "5th May 2024", "vH": 11.0, "vV": 13.1, "vA": 2.31, "dH": 1.39}, {"date": "9th Nov 2024", "vH": 4.63, "vV": 5.92, "vA": 3.2, "dH": 1.34}, {"date": "20th Apr 2025", "vH": 5.2, "vV": 7.07, "vA": 3.09, "dH": 1.1}, {"date": "12th July 2026", "vH": 4.57, "vV": 5.07, "vA": 3.55, "dH": 1.7}]}, {"id": "CT0260C2", "area": "PJ1", "part": "Drive shaft and blade", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.06 mm/s RMS suspected from bend shaft and fan blade issue", "rec": "1) to check for bend drive shaft 2) to check the fan blade condition", "remark": "", "maxLatest": 5.88, "latestDemod": 1.62, "history": [{"date": "19th Dec 2020", "vH": 2.88, "vV": 1.83, "vA": 2.23, "dH": 1.22}, {"date": "27th Mar 2021", "vH": 1.98, "vV": 2.75, "vA": 2.2, "dH": 1.35}, {"date": "9th Oct 2022", "vH": 3.14, "vV": 3.14, "vA": 2.9, "dH": 1.3}, {"date": "23rd Sept 2023", "vH": 3.7, "vV": 4.59, "vA": 3.11, "dH": 1.29}, {"date": "5th May 2024", "vH": 4.41, "vV": 5.82, "vA": 2.67, "dH": 1.35}, {"date": "9th Nov 2024", "vH": 4.19, "vV": 6.02, "vA": 2.97, "dH": 1.5}, {"date": "20th Apr 2025", "vH": 4.66, "vV": 4.02, "vA": 2.87, "dH": 1.36}, {"date": "12th July 2026", "vH": 2.19, "vV": 5.88, "vA": 2.49, "dH": 1.62}]}, {"id": "CT0260D1", "area": "PJ1", "part": "Gearbox", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm demodulation level at 5.39 g's suspected from gearbox issue", "rec": "1) to check the oil condition and level 2) to do stop inspection of the gearbox internal", "remark": "", "maxLatest": 2.3, "latestDemod": 0.95, "history": [{"date": "27th Mar 2021", "vH": 2.95, "vV": 5.52, "vA": 2.38, "dH": 2.76}, {"date": "8th Oct 2022", "vH": 1.82, "vV": 1.28, "vA": 2.65, "dH": 2.13}, {"date": "23rd Sept 2023", "vH": 1.94, "vV": 2.59, "vA": 3.03, "dH": 1.65}, {"date": "5th May 2024", "vH": 3.15, "vV": 2.34, "vA": 2.1, "dH": 1.18}, {"date": "9th Nov 2024", "vH": 1.6, "vV": 2.08, "vA": 2.22, "dH": 1.17}, {"date": "20th Apr 2025", "vH": 2.34, "vV": 1.73, "vA": 2.04, "dH": 1.18}, {"date": "12th July 2026", "vH": 2.3, "vV": 2.07, "vA": 2.05, "dH": 0.95}]}, {"id": "CT0260F2", "area": "PJ1", "part": "Gearbox", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.05 mm/s RMS suspected from gearbox and lubrication issue.", "rec": "1) to check the gearbox oil condition and level 2) to do stop inspection of the gearbox internal 3) to replace the gearbox if step (1) does not reduce the vibration level", "remark": "", "maxLatest": 3.72, "latestDemod": 3.19, "history": [{"date": "27th March 2021", "vH": 3.22, "vV": 2.1, "vA": 2.39, "dH": 1.56}, {"date": "23rd Sept 2023", "vH": 2.45, "vV": 3.65, "vA": 2.98, "dH": 1.51}, {"date": "5th May 2024", "vH": 2.7, "vV": 3.54, "vA": 3.7, "dH": 1.33}, {"date": "9th Nov 2024", "vH": 1.97, "vV": 3.62, "vA": 3.27, "dH": 1.25}, {"date": "20th Apr 2025", "vH": 2.62, "vV": 3.6, "vA": 2.89, "dH": 1.41}, {"date": "12th July 2026", "vH": 3.08, "vV": 3.44, "vA": 3.72, "dH": 3.19}]}, {"id": "CT0251A1", "area": "PJ1", "part": "Gearbox and drive shaft", "date": "11th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration and demodulation level at 4.72 mm/s RMS and 9.46 g's suspected from gearbox and drive shaft issue", "rec": "1)  to do stop inspection at the gearbox output shaft for any sign of looseness and oil leak 2) to do stop inspection of the gearbox internal 3) to do stop inspection of the drive shaft for any looseness", "remark": "", "maxLatest": 3.25, "latestDemod": 0.66, "history": [{"date": "24th April 2021", "vH": 1.67, "vV": 2.74, "vA": null, "dH": 0.48}, {"date": "27th Dec 2021", "vH": 2.92, "vV": 1.68, "vA": 4.48, "dH": 0.48}, {"date": "23rd Sept 2022", "vH": 2.28, "vV": 4.15, "vA": 3.84, "dH": 0.37}, {"date": "9th Jan 2024", "vH": 2.5, "vV": 4.21, "vA": 4.23, "dH": 0.56}, {"date": "5th May 2024", "vH": 1.58, "vV": 3.51, "vA": 4.18, "dH": 0.72}, {"date": "10th Nov 2024", "vH": 1.96, "vV": 3.33, "vA": 4.08, "dH": 0.39}, {"date": "20th Apr 2025", "vH": 2.13, "vV": 2.79, "vA": 4.19, "dH": 0.51}, {"date": "11th July 2026", "vH": 1.75, "vV": 1.98, "vA": 3.25, "dH": 0.66}]}, {"id": "CT0230B2", "area": "PJ1", "part": "Fan", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.89 mm/s RMS suspected from fan blade", "rec": "1) to check the fan blade condition 2) to adjust the fan blade angle to reduce the resonance effect", "remark": "", "maxLatest": 5.54, "latestDemod": 1.31, "history": [{"date": "20th Dec 2020", "vH": 4.52, "vV": 3.71, "vA": 2.88, "dH": 0.61}, {"date": "3rd July 2021", "vH": 4.69, "vV": 5.93, "vA": 3.55, "dH": 0.85}, {"date": "22nd Sept 2022", "vH": 4.74, "vV": 4.35, "vA": 2.89, "dH": 0.77}, {"date": "24th Sept 2023", "vH": 5.02, "vV": 4.73, "vA": 4.3, "dH": 0.7}, {"date": "4th May 2024", "vH": 4.42, "vV": 4.5, "vA": 3.59, "dH": 0.64}, {"date": "10th Nov 2024", "vH": 4.8, "vV": 4.32, "vA": 2.98, "dH": 0.75}, {"date": "20th Apr 2025", "vH": 4.93, "vV": 4.62, "vA": 3.42, "dH": 0.94}, {"date": "12th July 2026", "vH": 5.54, "vV": 4.66, "vA": 4.27, "dH": 1.31}]}, {"id": "CT0230E1", "area": "PJ1", "part": "Fan", "date": "11th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.97 mm/s RMS suspected from fan blade", "rec": "1) to check the fan blade condition 2) to adjust the fan blade angle to reduce the resonance effect", "remark": "", "maxLatest": 5.3, "latestDemod": 0.82, "history": [{"date": "3rd July 2021", "vH": 3.22, "vV": 11.5, "vA": 7.96, "dH": 0.83}, {"date": "27th Dec 2021", "vH": 5.56, "vV": 8.97, "vA": 8.08, "dH": 1.05}, {"date": "9th Oct 2022", "vH": 3.62, "vV": 7.33, "vA": 5.39, "dH": 2.46}, {"date": "24th Sept 2023", "vH": 5.45, "vV": 5.47, "vA": 7.51, "dH": 0.5}, {"date": "4th May 2024", "vH": 9.65, "vV": 4.23, "vA": 7.59, "dH": 0.59}, {"date": "10th Nov 2024", "vH": 2.14, "vV": 7.64, "vA": 4.98, "dH": 0.64}, {"date": "20th Apr 2025", "vH": 1.91, "vV": 4.31, "vA": 5.21, "dH": 0.57}, {"date": "11th July 2026", "vH": 1.84, "vV": 3.81, "vA": 5.3, "dH": 0.82}]}, {"id": "0230H", "area": "PJ2", "part": "Drive shaft", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.74 mm/s RMS suspected from drive shaft imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 6.74, "latestDemod": 2.37, "history": [{"date": "19th June 2021", "vH": 4.16, "vV": 5.8, "vA": 5.07, "dH": 1.56}, {"date": "2nd Jan 2022", "vH": 3.1, "vV": 4.2, "vA": 4.3, "dH": 0.5}, {"date": "23rd Dec 2022", "vH": 4.43, "vV": 6.4, "vA": 5.37, "dH": 1.49}, {"date": "5th Nov 2023", "vH": 4.17, "vV": 5.27, "vA": 6.69, "dH": 1.98}, {"date": "11st May 2024", "vH": 4.47, "vV": 6.46, "vA": 5.57, "dH": 2.2}, {"date": "12nd Oct 2024", "vH": 4.42, "vV": 5.98, "vA": 6.07, "dH": 1.82}, {"date": "3rd May 2025", "vH": 3.52, "vV": 5.68, "vA": 5.65, "dH": 1.14}, {"date": "13th June 2026", "vH": 3.97, "vV": 6.74, "vA": 6.08, "dH": 2.37}]}, {"id": "0230J", "area": "PJ2", "part": "Structural", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.33 mm/s RMS suspected from structural", "rec": "1) to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 5.26, "latestDemod": 1.8, "history": [{"date": "19th June 2021", "vH": 2.98, "vV": 6.79, "vA": 7.25, "dH": 1.56}, {"date": "11th Nov 2022", "vH": 2.2, "vV": 2.77, "vA": 3.23, "dH": 0.5}, {"date": "11th Nov 2022", "vH": 4.61, "vV": 6.69, "vA": 7.49, "dH": 0.5}, {"date": "5th Nov 2023", "vH": 3.59, "vV": 8.34, "vA": 9.52, "dH": 1.32}, {"date": "11st May 2024", "vH": 4.58, "vV": 7.75, "vA": 7.92, "dH": 0.76}, {"date": "12nd Oct 2024", "vH": 2.94, "vV": 6.91, "vA": 6.66, "dH": 1.32}, {"date": "3rd May 2025", "vH": 3.81, "vV": 4.63, "vA": 7.05, "dH": 1.29}, {"date": "13th June 2026", "vH": 2.97, "vV": 4.71, "vA": 5.26, "dH": 1.8}]}, {"id": "CT0260G1", "area": "PJ1", "part": "Drive shaft and gearbox", "date": "20th Apr 2025", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.32 mm/s RMS suspected from drive shaft imbalance", "rec": "1) to do drive shaft balancing 2) to check condition of structural for any loose or weak support 3) to strengthen the gearbox platform if step (1) does not reduce the vibration level 4) to check the gearbox oil condition and level 5) to do stop inspection of the gearbox internal 6) to replace the gearbox if step (4) does not reduce the vibration level", "remark": "", "maxLatest": 6.42, "latestDemod": 0.8, "history": [{"date": "16th Apr 2022", "vH": 3.82, "vV": 3.03, "vA": 2.91, "dH": 0.54}, {"date": "5th May 2024", "vH": 4.9, "vV": 3.27, "vA": 2.37, "dH": 0.5}, {"date": "9th Nov 2024", "vH": 4.88, "vV": 4.43, "vA": 2.77, "dH": 0.46}, {"date": "20th Apr 2025", "vH": 5.32, "vV": 3.12, "vA": 2.07, "dH": 0.48}, {"date": "12th July 2026", "vH": 6.42, "vV": 3.74, "vA": 2.3, "dH": 0.8}]}, {"id": "CT0260H1", "area": "PJ1", "part": "Drive shaft and gearbox", "date": "20th Apr 2025", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration and demodulation level at 5.6 mm/s RMS and 5.28 g's suspected drive shaft imbalance and gearbox issue", "rec": "1) to do drive shaft balancing 2) to check the gearbox oil condition and level 3) to check the gearbox oil condition and level 4) to do stop inspection of the gearbox internal 5) to replace the gearbox if step (4) does not reduce the vibration level", "remark": "", "maxLatest": 3.81, "latestDemod": 0.43, "history": [{"date": "16th Apr 2022", "vH": 5.79, "vV": 3.46, "vA": 2.75, "dH": 0.4}, {"date": "24th Sept 2023", "vH": 7.6, "vV": 4.94, "vA": 4.52, "dH": 0.39}, {"date": "5th May 2024", "vH": 8.3, "vV": 3.16, "vA": 3.23, "dH": 1.01}, {"date": "9th Nov 2024", "vH": 8.15, "vV": 4.08, "vA": 3.08, "dH": 0.4}, {"date": "20th Apr 2025", "vH": 5.6, "vV": 2.58, "vA": 3.51, "dH": 0.4}, {"date": "12th July 2026", "vH": 3.81, "vV": 2.41, "vA": 2.66, "dH": 0.43}]}, {"id": "CT0260J1", "area": "PJ1", "part": "Drive shaft", "date": "20th Apr 2025", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.75 mm/s RMS suspected from drive shaft imbalance", "rec": "1) to do drive shaft balancing", "remark": "", "maxLatest": 3.33, "latestDemod": 0.59, "history": [{"date": "16th Apr 2022", "vH": 5.49, "vV": 3.1, "vA": 6.86, "dH": 0.3}, {"date": "23rd Sept 2023", "vH": 1.62, "vV": 3.28, "vA": 2.14, "dH": 0.41}, {"date": "5th May 2024", "vH": 4.9, "vV": 3.7, "vA": 2.37, "dH": 0.51}, {"date": "9th Nov 2024", "vH": 5.05, "vV": 3.38, "vA": 1.71, "dH": 0.41}, {"date": "20th Apr 2025", "vH": 4.95, "vV": 3.07, "vA": 2.41, "dH": 0.4}, {"date": "12th July 2026", "vH": 3.33, "vV": 2.21, "vA": 1.86, "dH": 0.59}]}, {"id": "0230B", "area": "PJ2", "part": "Motor", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 7.04 mm/s RMS suspected from motor issue - rotor bar", "rec": "1) to replace the motor", "remark": "", "maxLatest": 7.04, "latestDemod": 1.71, "history": [{"date": "5th Nov 2020", "vH": 3.44, "vV": 4.73, "vA": 4.65, "dH": 0.68}, {"date": "10th April 2021", "vH": 3.35, "vV": 5.52, "vA": 5.71, "dH": 0.75}, {"date": "2nd Jan 2021", "vH": 3.46, "vV": 9.44, "vA": 8.39, "dH": 0.95}, {"date": "23rd Dec 2022", "vH": 3.72, "vV": 4.76, "vA": 4.51, "dH": 1.53}, {"date": "5th Nov 2023", "vH": 4.24, "vV": 4.73, "vA": 7.56, "dH": 0.26}, {"date": "12nd Oct 2024", "vH": 3.11, "vV": 4.42, "vA": 4.71, "dH": 1.18}, {"date": "3rd May 2025", "vH": 3.12, "vV": 5.53, "vA": 5.35, "dH": 1.96}, {"date": "13th June 2026", "vH": 3.76, "vV": 7.04, "vA": 6.73, "dH": 1.71}]}, {"id": "0230F", "area": "PJ2", "part": "Motor", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.79 mm/s RMS suspected from motor and structural issue", "rec": "1) to replace the motor 2) to strengthen the motor platform", "remark": "", "maxLatest": 6.79, "latestDemod": 0.84, "history": [{"date": "19th June 2021", "vH": 3.05, "vV": 2.7, "vA": 5.21, "dH": 1.21}, {"date": "2nd Jan 2022", "vH": 3.87, "vV": 5.57, "vA": 5.23, "dH": 1.8}, {"date": "23rd Dec 2022", "vH": 3.16, "vV": 5.74, "vA": 7.9, "dH": 1.96}, {"date": "4th Nov 2023", "vH": 4.15, "vV": 3.28, "vA": 6.81, "dH": 0.23}, {"date": "11st May 2024", "vH": 4.43, "vV": 8.06, "vA": 5.24, "dH": 2.94}, {"date": "12nd Oct 2024", "vH": 4.35, "vV": 5.61, "vA": 6.91, "dH": 0.75}, {"date": "3rd May 2025", "vH": 2.42, "vV": 3.52, "vA": 4.85, "dH": 1.31}, {"date": "13th June 2026", "vH": 2.81, "vV": 6.79, "vA": 6.45, "dH": 0.84}]}, {"id": "0230L", "area": "PJ2", "part": "Structure and drive shaft", "date": "14th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.51 mm/s RMS suspected from structural and bend shaft", "rec": "1) to strengthen motor platform 2) to check for bend shaft", "remark": "", "maxLatest": 6.51, "latestDemod": 1.11, "history": [{"date": "4th Nov 2023", "vH": 5.25, "vV": 6.61, "vA": 8.54, "dH": 0.91}, {"date": "11st May 2024", "vH": 5.09, "vV": 8.02, "vA": 6.75, "dH": 0.7}, {"date": "12nd Oct 2024", "vH": 4.6, "vV": 4.5, "vA": 4.05, "dH": 1.33}, {"date": "3rd May 2025", "vH": 3.73, "vV": 6.54, "vA": 5.86, "dH": 0.94}, {"date": "14th June 2026", "vH": 3.01, "vV": 6.51, "vA": 5.75, "dH": 1.11}]}, {"id": "0231A2", "area": "PJ2", "part": "Structural", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration at 6.09 mm/s RMS suspected from structural and vibration transfer from CT 0231A1", "rec": "1) to strengthen the motor platform 2) to change CT023A1 blade number from 4 to 5 or 6 blade", "remark": "to confirm blade number by Nasir on 19th June 2026", "maxLatest": 6.09, "latestDemod": 0.84, "history": [{"date": "19th Dec 2020", "vH": 12.2, "vV": 13.6, "vA": 3.87, "dH": 1.0}, {"date": "19th June 2021", "vH": 9.82, "vV": 7.3, "vA": 4.09, "dH": 0.74}, {"date": "4th Nov 2023", "vH": 5.2, "vV": 15.4, "vA": 5.97, "dH": 1.94}, {"date": "12nd Oct 2024", "vH": 5.03, "vV": 2.16, "vA": 3.46, "dH": 0.95}, {"date": "4th May 2025", "vH": 6.33, "vV": 1.76, "vA": 2.61, "dH": 1.3}, {"date": "13th June 2026", "vH": 2.61, "vV": 6.09, "vA": 3.42, "dH": 0.84}]}, {"id": "0220B", "area": "PJ2", "part": "Gearbox", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration and demodulation level at 5.5 mm/s RMS and 5.7 g's suspected fan blade and gearbox lubrication issue.", "rec": "1) to replace the gearbox oil 2) to check the fan blade condition", "remark": "current fan blade is 5?", "maxLatest": 3.14, "latestDemod": 2.11, "history": [{"date": "19th June 2021", "vH": 2.59, "vV": 2.36, "vA": 3.4, "dH": 1.79}, {"date": "2nd Jan 2022", "vH": 2.8, "vV": 2.63, "vA": 4.41, "dH": 2.01}, {"date": "5th Nov 2023", "vH": 2.72, "vV": 2.15, "vA": 3.83, "dH": 2.17}, {"date": "12nd May 2024", "vH": 2.58, "vV": 2.6, "vA": 3.87, "dH": 1.23}, {"date": "12nd Oct 2024", "vH": 2.46, "vV": 2.63, "vA": 3.31, "dH": 1.74}, {"date": "4th May 2025", "vH": 2.32, "vV": 2.3, "vA": 3.46, "dH": 1.5}, {"date": "13th June 2026", "vH": 2.44, "vV": 2.01, "vA": 3.14, "dH": 2.11}]}, {"id": "0230K", "area": "PJ2", "part": "Structure", "date": "13th June 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.79 mm/s RMS suspected from structure", "rec": "1) to strengthen motor platform", "remark": "", "maxLatest": 4.79, "latestDemod": 0.52, "history": [{"date": "19th June 2021", "vH": 2.48, "vV": 3.88, "vA": 5.78, "dH": 1.98}, {"date": "2nd Jan 2022", "vH": 2.58, "vV": 4.03, "vA": 4.71, "dH": 1.15}, {"date": "5th Nov 2023", "vH": 2.51, "vV": 5.2, "vA": 6.34, "dH": 0.6}, {"date": "11st May 2024", "vH": 5.51, "vV": 5.6, "vA": 7.34, "dH": 0.6}, {"date": "12nd Oct 2024", "vH": 2.23, "vV": 3.54, "vA": 4.5, "dH": 0.78}, {"date": "3rd May 2025", "vH": 3.21, "vV": 2.32, "vA": 3.56, "dH": 0.81}, {"date": "13th June 2026", "vH": 2.37, "vV": 3.02, "vA": 4.79, "dH": 0.52}]}, {"id": "CT0201A1", "area": "PJ3", "part": "Drive shaft and structural", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 7.43 mm/s RMS suspected from drive shaft and structural", "rec": "1) to do drive shaft balancing 2) to check condition of structural for any loose or weak support 3) to strengthen the gearbox platform if step (1) does not reduce the vibration level", "remark": "Any balancing done after May 2025?", "maxLatest": 6.08, "latestDemod": 0.99, "history": [{"date": "14th Dec 2021", "vH": 3.54, "vV": 2.63, "vA": 2.2, "dH": 1.66}, {"date": "9th Dec 2022", "vH": 1.77, "vV": 2.26, "vA": 3.4, "dH": 1.07}, {"date": "22th May 2023", "vH": 4.18, "vV": 2.16, "vA": 2.83, "dH": 1.32}, {"date": "9th Nov 2023", "vH": 2.17, "vV": 1.96, "vA": 1.45, "dH": 0.47}, {"date": "24th Apr 2024", "vH": 3.09, "vV": 1.67, "vA": 2.22, "dH": 1.76}, {"date": "9th Oct 2024", "vH": 2.77, "vV": 2.54, "vA": 2.73, "dH": 0.38}, {"date": "7th May 2025", "vH": 2.11, "vV": 2.74, "vA": 1.49, "dH": 1.14}, {"date": "8th July 2026", "vH": 6.08, "vV": 2.23, "vA": 4.32, "dH": 0.99}]}, {"id": "CT0201E1", "area": "PJ3", "part": "Blade", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.79 mm/s RMS suspected from blade pass frequency", "rec": "1) to check the fan blade condition 2) to adjust the fan blade angle to reduce the resonance effect", "remark": "", "maxLatest": 2.74, "latestDemod": 0.57, "history": [{"date": "2nd July 2021", "vH": 1.36, "vV": 2.44, "vA": 2.53, "dH": 0.45}, {"date": "13th Dec 2022", "vH": 3.63, "vV": 3.43, "vA": 2.06, "dH": 0.53}, {"date": "22nd May 2023", "vH": 2.57, "vV": 2.7, "vA": 1.81, "dH": 0.51}, {"date": "9th Nov 2023", "vH": 3.08, "vV": 3.4, "vA": 1.82, "dH": 0.44}, {"date": "24th Apr 2024", "vH": 3.46, "vV": 3.36, "vA": 1.68, "dH": 0.56}, {"date": "9th Oct 2024", "vH": 3.13, "vV": 3.16, "vA": 1.49, "dH": 0.48}, {"date": "7th May 2025", "vH": 2.27, "vV": 2.37, "vA": 1.31, "dH": 0.44}, {"date": "8th July 2026", "vH": 2.74, "vV": 2.59, "vA": 1.93, "dH": 0.57}]}, {"id": "CT0240C", "area": "PICC", "part": "Blade", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 6.8 mm/s RMS suspected from blade pass frequency", "rec": "1) to check the fan blade condition 2) to adjust the fan blade angle to reduce the resonance effect", "remark": "", "maxLatest": 6.45, "latestDemod": 1.02, "history": [{"date": "8th May 2025", "vH": 6.8, "vV": 3.39, "vA": 4.34, "dH": 1.57}, {"date": "8th July 2026", "vH": 6.45, "vV": 2.31, "vA": 4.22, "dH": 1.02}]}, {"id": "CT0240D", "area": "PICC", "part": "Blade", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.6 mm/s RMS suspected from blade pass frequency", "rec": "1) to check the fan blade condition 2) to adjust the fan blade angle to reduce the resonance effect", "remark": "", "maxLatest": 4.6, "latestDemod": 1.64, "history": [{"date": "8th May 2025", "vH": 2.41, "vV": 4.65, "vA": 2.54, "dH": 0.49}, {"date": "8th July 2026", "vH": 4.6, "vV": 3.41, "vA": 3.22, "dH": 1.64}]}, {"id": "CT0240G", "area": "PICC", "part": "Blade and belting", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.26 mm/s RMS suspected from pulley misalignment and blade pass frequency", "rec": "1) to do pulley alignment 2) to check the fan blade condition 3) to adjust the fan blade angle to reduce the resonance effect", "remark": "", "maxLatest": 5.26, "latestDemod": 0.74, "history": [{"date": "8th May 2025", "vH": 4.52, "vV": 3.05, "vA": 2.4, "dH": 0.97}, {"date": "8th July 2026", "vH": 5.26, "vV": 3.79, "vA": 2.13, "dH": 0.74}]}, {"id": "CT0250C1", "area": "PJ1", "part": "Structural", "date": "11th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 7.31 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 6.82, "latestDemod": 0.75, "history": [{"date": "19th Dec 2020", "vH": 2.02, "vV": 5.89, "vA": 3.41, "dH": 0.27}, {"date": "20th June 2021", "vH": 5.59, "vV": 3.96, "vA": 2.05, "dH": 0.44}, {"date": "27th Dec 2021", "vH": 5.66, "vV": 3.92, "vA": 2.18, "dH": 1.07}, {"date": "16th Dec 2022", "vH": 5.6, "vV": 4.93, "vA": 2.13, "dH": 0.45}, {"date": "4th May 2024", "vH": 1.99, "vV": 4.95, "vA": 2.28, "dH": 0.15}, {"date": "24th May 2025", "vH": 5.11, "vV": 3.17, "vA": 2.91, "dH": 0.46}, {"date": "11th July 2026", "vH": 6.82, "vV": 3.03, "vA": 1.86, "dH": 0.75}]}, {"id": "CT0590A", "area": "PJ1", "part": "Motor", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.78 mm/s RMS suspected from motor issue", "rec": "1) to replace the motor", "remark": "", "maxLatest": 4.78, "latestDemod": 1.32, "history": [{"date": "11th Nov 2023", "vH": 3.41, "vV": 3.3, "vA": 3.14, "dH": 0.33}, {"date": "6th May 2024", "vH": 2.32, "vV": 2.88, "vA": 1.94, "dH": 0.32}, {"date": "10th Nov 2024", "vH": 2.12, "vV": 2.54, "vA": 1.81, "dH": 0.09}, {"date": "7th May 2025", "vH": 4.99, "vV": 1.16, "vA": 0.57, "dH": 0.02}, {"date": "12th July 2026", "vH": 3.26, "vV": 4.78, "vA": 2.14, "dH": 1.32}]}, {"id": "CT0201A2", "area": "PJ3", "part": "Structural", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.04 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 4.83, "latestDemod": 0.8, "history": [{"date": "14th Dec 2021", "vH": 2.0, "vV": 3.36, "vA": 2.32, "dH": 0.38}, {"date": "9th Dec 2022", "vH": 3.95, "vV": 3.71, "vA": 2.33, "dH": 0.45}, {"date": "22th May 2023", "vH": 1.7, "vV": 3.1, "vA": 1.95, "dH": 0.45}, {"date": "9th Nov 2023", "vH": 3.01, "vV": 5.71, "vA": 1.81, "dH": 0.4}, {"date": "24th Apr 2024", "vH": 3.19, "vV": 4.44, "vA": 1.74, "dH": 0.42}, {"date": "9th Oct 2024", "vH": 3.51, "vV": 3.62, "vA": 1.62, "dH": 0.41}, {"date": "7th May 2025", "vH": 4.34, "vV": 3.82, "vA": 3.27, "dH": 0.41}, {"date": "8th July 2026", "vH": 2.92, "vV": 4.83, "vA": 2.33, "dH": 0.8}]}, {"id": "CT0260E1", "area": "PJ1", "part": "Structural", "date": "12th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.77 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the gearbox platform", "remark": "", "maxLatest": 2.93, "latestDemod": 1.2, "history": [{"date": "27th Mar 2021", "vH": 1.33, "vV": 1.53, "vA": 2.96, "dH": 0.64}, {"date": "8th Oct 2022", "vH": 1.1, "vV": 2.3, "vA": 1.58, "dH": 0.76}, {"date": "23rd Sept 2023", "vH": 1.58, "vV": 2.53, "vA": 1.24, "dH": 0.86}, {"date": "5th May 2024", "vH": 1.59, "vV": 2.69, "vA": 1.69, "dH": 1.6}, {"date": "9th Nov 2024", "vH": 1.23, "vV": 1.75, "vA": 2.02, "dH": 0.64}, {"date": "20th Apr 2025", "vH": 2.64, "vV": 3.19, "vA": 1.36, "dH": 0.83}, {"date": "12th July 2026", "vH": 1.24, "vV": 2.93, "vA": 1.06, "dH": 1.2}]}, {"id": "CT0211B", "area": "WP", "part": "Misalignment", "date": "8th May 2025", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.13 mm/s RMS suspected from pulley misalignment", "rec": "1) to do pulley alignment", "remark": "", "maxLatest": 4.62, "latestDemod": 0.96, "history": [{"date": "30th Oct 2023", "vH": 1.68, "vV": 1.05, "vA": 1.43, "dH": 0.29}, {"date": "18th Apr 2024", "vH": 5.07, "vV": 1.18, "vA": 1.31, "dH": 1.21}, {"date": "10th Oct 2024", "vH": 4.93, "vV": 1.39, "vA": 1.55, "dH": 0.49}, {"date": "8th May 2025", "vH": 2.5, "vV": 1.92, "vA": 1.45, "dH": 1.1}, {"date": "10th July 2026", "vH": 2.51, "vV": 4.62, "vA": 3.88, "dH": 0.96}]}, {"id": "CT0240E", "area": "PICC", "part": "Structural", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 5.06 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 5.06, "latestDemod": 0.7, "history": [{"date": "8th May 2025", "vH": 3.9, "vV": 3.23, "vA": 2.96, "dH": 0.73}, {"date": "8th July 2026", "vH": 5.06, "vV": 4.19, "vA": 3.67, "dH": 0.7}]}, {"id": "CT0240F", "area": "PICC", "part": "Structural", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.67 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 4.67, "latestDemod": 0.91, "history": [{"date": "8th May 2025", "vH": 2.87, "vV": 4.19, "vA": 1.94, "dH": 1.11}, {"date": "8th July 2026", "vH": 4.67, "vV": 2.27, "vA": 2.19, "dH": 0.91}]}, {"id": "CT0240H", "area": "PICC", "part": "Structural", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.74 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 4.74, "latestDemod": 0.82, "history": [{"date": "8th May 2025", "vH": 4.48, "vV": 4.04, "vA": 2.3, "dH": 0.78}, {"date": "8th July 2026", "vH": 4.74, "vV": 3.24, "vA": 2.16, "dH": 0.82}]}, {"id": "CT0240J", "area": "PICC", "part": "Structural", "date": "8th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.81 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 4.81, "latestDemod": 1.82, "history": [{"date": "8th May 2025", "vH": 4.3, "vV": 2.22, "vA": 2.06, "dH": 0.94}, {"date": "8th July 2026", "vH": 4.81, "vV": 2.26, "vA": 1.5, "dH": 1.82}]}, {"id": "CT0250B1", "area": "PJ1", "part": "Structural", "date": "10th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.92 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 4.92, "latestDemod": 0.26, "history": [{"date": "20th June 2021", "vH": 1.88, "vV": 2.17, "vA": 1.45, "dH": 0.36}, {"date": "27th Dec 2021", "vH": 3.73, "vV": 2.59, "vA": 2.58, "dH": 0.52}, {"date": "16th Dec 2022", "vH": 3.79, "vV": 2.71, "vA": 2.14, "dH": 0.16}, {"date": "4th May 2024", "vH": 2.84, "vV": 2.12, "vA": 2.54, "dH": 0.15}, {"date": "10th Nov 2024", "vH": 4.33, "vV": 3.23, "vA": 4.45, "dH": 0.19}, {"date": "17th Nov 2024", "vH": 2.42, "vV": 2.89, "vA": 3.94, "dH": 0.5}, {"date": "24th May 2025", "vH": 3.85, "vV": 3.95, "vA": 1.64, "dH": 0.23}, {"date": "11th July 2026", "vH": 4.92, "vV": 4.87, "vA": 2.37, "dH": 0.26}]}, {"id": "CT0220A1", "area": "PJ1", "part": "Structural", "date": "11th July 2026", "statusRaw": "Low alarm", "status": "Low Alarm", "findings": "Alarm vibration level at 4.71 mm/s RMS suspected from structural", "rec": "1)to check condition of structural for any loose or weak support 2) to strengthen the motor platform", "remark": "", "maxLatest": 4.71, "latestDemod": 0.2, "history": [{"date": "11th Nov 2023", "vH": 3.85, "vV": 2.99, "vA": 4.21, "dH": 2.37}, {"date": "6th May 2024", "vH": 2.8, "vV": 2.83, "vA": 3.7, "dH": 2.85}, {"date": "10th Nov 2024", "vH": 3.57, "vV": 3.2, "vA": 3.14, "dH": 2.28}, {"date": "24th May 2025", "vH": 2.2, "vV": 2.77, "vA": 1.94, "dH": 0.22}, {"date": "11th July 2026", "vH": 3.19, "vV": 4.71, "vA": 2.21, "dH": 0.2}]}, {"id": "CT0260H2", "area": "PJ1", "part": "Fan & Drive Train", "date": "12th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.28, "latestDemod": 0.67, "history": [{"date": "16th Apr 2022", "vH": 4.96, "vV": 2.97, "vA": 2.71, "dH": 0.49}, {"date": "23rd Sept 2023", "vH": 5.29, "vV": 3.27, "vA": 2.45, "dH": 0.63}, {"date": "5th May 2024", "vH": 4.69, "vV": 3.89, "vA": 2.28, "dH": 0.67}, {"date": "9th Nov 2024", "vH": 4.01, "vV": 3.76, "vA": 2.34, "dH": 0.51}, {"date": "20th Apr 2025", "vH": 2.76, "vV": 10.7, "vA": 1.84, "dH": 0.43}, {"date": "12th July 2026", "vH": 3.28, "vV": 1.3, "vA": 1.71, "dH": 0.67}]}, {"id": "CT0211A", "area": "WP", "part": "Fan & Drive Train", "date": "10th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.59, "latestDemod": 0.82, "history": [{"date": "30th Oct 2023", "vH": 5.33, "vV": 1.69, "vA": 2.21, "dH": 0.28}, {"date": "18th Apr 2024", "vH": 4.32, "vV": 1.11, "vA": 1.33, "dH": 0.78}, {"date": "10th Oct 2024", "vH": 6.04, "vV": 1.19, "vA": 1.47, "dH": 0.67}, {"date": "8th May 2025", "vH": 10.0, "vV": 1.82, "vA": 1.38, "dH": 1.22}, {"date": "10th July 2026", "vH": 3.59, "vV": 1.3, "vA": 1.23, "dH": 0.82}]}, {"id": "CT0211C", "area": "WP", "part": "Fan & Drive Train", "date": "10th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 2.78, "latestDemod": 1.49, "history": [{"date": "30th Oct 2023", "vH": 3.78, "vV": 1.77, "vA": 2.48, "dH": 0.34}, {"date": "18th Apr 2024", "vH": 3.53, "vV": 1.03, "vA": 1.45, "dH": 0.94}, {"date": "10th Oct 2024", "vH": 4.46, "vV": 1.35, "vA": 1.52, "dH": 0.79}, {"date": "8th May 2025", "vH": 9.06, "vV": 1.44, "vA": 1.35, "dH": 1.03}, {"date": "10th July 2026", "vH": 2.78, "vV": 1.17, "vA": 1.73, "dH": 1.49}]}, {"id": "CT0211D", "area": "WP", "part": "Fan & Drive Train", "date": "10th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.68, "latestDemod": 1.28, "history": [{"date": "30th Oct 2023", "vH": 3.88, "vV": 1.98, "vA": 3.46, "dH": 0.29}, {"date": "16th May 2024", "vH": 7.41, "vV": 1.45, "vA": 1.59, "dH": 1.37}, {"date": "10th Oct 2024", "vH": 3.84, "vV": 1.15, "vA": 1.67, "dH": 1.24}, {"date": "8th May 2025", "vH": 7.83, "vV": 1.34, "vA": 1.66, "dH": 1.0}, {"date": "10th July 2026", "vH": 3.68, "vV": 1.01, "vA": 1.5, "dH": 1.28}]}, {"id": "CT0251B2", "area": "PJ1", "part": "Fan & Drive Train", "date": "11th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 4.16, "latestDemod": 2.31, "history": [{"date": "19th Dec 2020", "vH": 3.3, "vV": 5.27, "vA": 1.96, "dH": 0.38}, {"date": "20th June 2021", "vH": 5.59, "vV": 1.22, "vA": 4.14, "dH": 0.46}, {"date": "27th Dec 2021", "vH": 3.26, "vV": 1.44, "vA": 5.92, "dH": 0.23}, {"date": "23rd Sept 2022", "vH": 2.38, "vV": 2.68, "vA": 3.78, "dH": 0.3}, {"date": "10th Nov 2024", "vH": 2.51, "vV": 1.36, "vA": 3.98, "dH": 1.0}, {"date": "17th Nov 2024", "vH": 3.08, "vV": 1.83, "vA": 2.08, "dH": 0.84}, {"date": "11th July 2026", "vH": 4.16, "vV": 4.13, "vA": 2.48, "dH": 2.31}]}, {"id": "CT0230A1", "area": "PJ1", "part": "Fan & Drive Train", "date": "11th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 4.5, "latestDemod": 2.98, "history": [{"date": "3rd July 2021", "vH": 2.65, "vV": 5.63, "vA": 5.24, "dH": 4.6}, {"date": "27th dec 2021", "vH": 2.56, "vV": 3.32, "vA": 3.37, "dH": 1.94}, {"date": "22nd Sept 2022", "vH": 2.67, "vV": 5.06, "vA": 4.19, "dH": 1.64}, {"date": "24th Sept 2023", "vH": 2.88, "vV": 5.64, "vA": 4.44, "dH": 2.92}, {"date": "4th May 2024", "vH": 3.95, "vV": 2.66, "vA": 4.66, "dH": 1.55}, {"date": "10th Nov 2024", "vH": 3.25, "vV": 4.97, "vA": 4.24, "dH": 2.99}, {"date": "20th Apr 2025", "vH": 3.06, "vV": 4.77, "vA": 4.5, "dH": 2.02}, {"date": "11th July 2026", "vH": 3.39, "vV": 4.5, "vA": 3.83, "dH": 2.98}]}, {"id": "CT0240K", "area": "PICC", "part": "Fan & Drive Train", "date": "8th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 4.36, "latestDemod": 0.71, "history": [{"date": "8th May 2025", "vH": 5.05, "vV": 2.93, "vA": 2.17, "dH": 0.69}, {"date": "8th July 2026", "vH": 4.36, "vV": 2.34, "vA": 1.75, "dH": 0.71}]}, {"id": "CT0250A2", "area": "PJ1", "part": "Fan & Drive Train", "date": "10th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 2.41, "latestDemod": 0.3, "history": [{"date": "19th Dec 2020", "vH": 3.14, "vV": 4.38, "vA": 2.54, "dH": 0.39}, {"date": "20th June 2021", "vH": 4.27, "vV": 5.32, "vA": 2.73, "dH": 0.4}, {"date": "27th Dec 2021", "vH": 2.73, "vV": 1.17, "vA": 2.36, "dH": 0.49}, {"date": "4th May 2024", "vH": 1.49, "vV": 2.04, "vA": 6.73, "dH": 0.4}, {"date": "10th Nov 2024", "vH": 3.25, "vV": 2.12, "vA": 5.5, "dH": 0.44}, {"date": "10th Nov 2024", "vH": 2.34, "vV": 1.1, "vA": 2.68, "dH": 0.44}, {"date": "24th May 2025", "vH": 2.19, "vV": 1.96, "vA": 4.89, "dH": 0.3}, {"date": "10th July 2026", "vH": 2.41, "vV": 1.74, "vA": 1.48, "dH": 0.3}]}, {"id": "CT0260C1", "area": "PJ1", "part": "Fan & Drive Train", "date": "12th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 4.18, "latestDemod": 1.92, "history": [{"date": "19th Dec 2020", "vH": 1.88, "vV": 2.06, "vA": 1.88, "dH": 1.16}, {"date": "27th Mar 2022", "vH": 1.99, "vV": 3.08, "vA": 1.96, "dH": 1.05}, {"date": "9th Oct 2022", "vH": 2.03, "vV": 2.0, "vA": 1.08, "dH": 0.62}, {"date": "23rd Sept 2023", "vH": 3.79, "vV": 5.06, "vA": 3.53, "dH": 1.2}, {"date": "5th May 2024", "vH": 4.3, "vV": 5.72, "vA": 3.37, "dH": 1.0}, {"date": "9th Nov 2024", "vH": 3.61, "vV": 2.01, "vA": 4.19, "dH": 1.31}, {"date": "20th Apr 2025", "vH": 3.53, "vV": 3.68, "vA": 4.24, "dH": 1.55}, {"date": "12th July 2026", "vH": 2.49, "vV": 4.18, "vA": 1.82, "dH": 1.92}]}, {"id": "CT0260G2", "area": "PJ1", "part": "Fan & Drive Train", "date": "12th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.47, "latestDemod": 0.79, "history": [{"date": "16th Apr 2022", "vH": 2.56, "vV": 2.23, "vA": 2.04, "dH": 0.58}, {"date": "5th May 2024", "vH": 2.28, "vV": 2.72, "vA": 1.87, "dH": 0.61}, {"date": "9th Nov 2024", "vH": 1.61, "vV": 2.35, "vA": 2.07, "dH": 0.54}, {"date": "20th Apr 2025", "vH": 1.98, "vV": 1.74, "vA": 1.69, "dH": 0.48}, {"date": "12th July 2026", "vH": 3.47, "vV": 1.59, "vA": 1.48, "dH": 0.79}]}, {"id": "0230D", "area": "PJ2", "part": "Fan & Drive Train", "date": "13th June 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.68, "latestDemod": 1.56, "history": [{"date": "19th June 2021", "vH": 2.51, "vV": 2.43, "vA": 3.13, "dH": 3.08}, {"date": "2nd Jan 2022", "vH": 3.0, "vV": 3.72, "vA": 3.7, "dH": 1.57}, {"date": "23rd Dec 2022", "vH": 3.66, "vV": 4.58, "vA": 5.19, "dH": 2.76}, {"date": "4th Nov 2023", "vH": 2.72, "vV": 2.62, "vA": 3.02, "dH": 0.5}, {"date": "11th May 2024", "vH": 2.42, "vV": 2.64, "vA": 3.25, "dH": 2.61}, {"date": "12nd Oct 2024", "vH": 4.32, "vV": 3.61, "vA": 4.21, "dH": 2.45}, {"date": "3rd May 2025", "vH": 2.61, "vV": 3.2, "vA": 3.22, "dH": 1.96}, {"date": "13th June 2026", "vH": 3.08, "vV": 3.46, "vA": 3.68, "dH": 1.56}]}, {"id": "0230A", "area": "PJ2", "part": "Fan & Drive Train", "date": "13th June 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 4.34, "latestDemod": 0.81, "history": [{"date": "5th Nov 2020", "vH": 3.36, "vV": 4.35, "vA": 6.24, "dH": 1.18}, {"date": "10th April 2021", "vH": 3.31, "vV": 3.37, "vA": 5.04, "dH": 1.01}, {"date": "28th Dec 2021", "vH": 3.4, "vV": 5.31, "vA": 6.01, "dH": 1.18}, {"date": "23rd Dec 2022", "vH": 3.83, "vV": 3.31, "vA": 5.28, "dH": 1.01}, {"date": "5th Nov 2023", "vH": 4.97, "vV": 4.08, "vA": 5.67, "dH": 0.06}, {"date": "11st May 2024", "vH": 4.83, "vV": 3.51, "vA": 6.37, "dH": 0.95}, {"date": "3rd May 2025", "vH": 1.78, "vV": 2.9, "vA": 3.69, "dH": 0.7}, {"date": "13th June 2026", "vH": 1.82, "vV": 2.61, "vA": 4.34, "dH": 0.81}]}, {"id": "0230C", "area": "PJ2", "part": "Fan & Drive Train", "date": "13th June 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.58, "latestDemod": 1.72, "history": [{"date": "10th April 2021", "vH": 5.77, "vV": 4.68, "vA": 5.24, "dH": 1.45}, {"date": "1st Jan 2022", "vH": 4.24, "vV": 4.44, "vA": 3.93, "dH": 0.73}, {"date": "23rd Dec 2022", "vH": 4.83, "vV": 4.2, "vA": 3.71, "dH": 0.84}, {"date": "5th Nov 2023", "vH": 5.53, "vV": 3.99, "vA": 3.55, "dH": 0.13}, {"date": "11st May 2024", "vH": 4.47, "vV": 3.95, "vA": 2.83, "dH": 0.74}, {"date": "12nd Oct 2024", "vH": 4.97, "vV": 5.03, "vA": 3.19, "dH": 0.91}, {"date": "3rd May 2025", "vH": 2.89, "vV": 1.97, "vA": 3.71, "dH": 0.72}, {"date": "13th June 2026", "vH": 3.58, "vV": 2.58, "vA": 3.0, "dH": 1.72}]}, {"id": "0260B", "area": "PJ2", "part": "Fan & Drive Train", "date": "4th May 2025", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.98, "latestDemod": 0.15, "history": [{"date": "5th Nov 2023", "vH": 2.08, "vV": 2.97, "vA": 1.5, "dH": 1.5}, {"date": "12nd May 2024", "vH": 2.71, "vV": 3.07, "vA": 1.64, "dH": 2.32}, {"date": "12nd Oct 2024", "vH": 4.89, "vV": 4.36, "vA": 2.07, "dH": 3.66}, {"date": "4th May 2025", "vH": 3.44, "vV": 3.98, "vA": 1.19, "dH": 0.15}]}, {"id": "CT0240A", "area": "PICC", "part": "Fan & Drive Train", "date": "8th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 4.28, "latestDemod": 0.94, "history": [{"date": "8th May 2025", "vH": 4.19, "vV": 2.44, "vA": 1.84, "dH": 1.74}, {"date": "8th July 2026", "vH": 4.28, "vV": 3.63, "vA": 1.76, "dH": 0.94}]}, {"id": "CT0240B", "area": "PICC", "part": "Fan & Drive Train", "date": "8th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.3, "latestDemod": 0.76, "history": [{"date": "8th May 2025", "vH": 3.57, "vV": 1.95, "vA": 2.17, "dH": 1.18}, {"date": "8th July 2026", "vH": 3.3, "vV": 1.88, "vA": 1.24, "dH": 0.76}]}, {"id": "CT0250A1", "area": "PJ1", "part": "Fan & Drive Train", "date": "10th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 2.71, "latestDemod": 0.37, "history": [{"date": "20th June 2021", "vH": 2.01, "vV": 1.9, "vA": 1.49, "dH": 0.35}, {"date": "27th Dec 2021", "vH": 3.74, "vV": 1.39, "vA": 1.79, "dH": 0.31}, {"date": "4th May 2024", "vH": 1.66, "vV": 1.83, "vA": 1.68, "dH": 0.28}, {"date": "7th Aug 2024", "vH": 3.93, "vV": 1.89, "vA": 1.81, "dH": 0.38}, {"date": "10th Nov 2024", "vH": 1.68, "vV": 1.82, "vA": 1.73, "dH": 0.33}, {"date": "17th Nov 2024", "vH": 2.2, "vV": 1.67, "vA": 1.74, "dH": 0.36}, {"date": "24th May 2025", "vH": 1.53, "vV": 1.88, "vA": 1.62, "dH": 0.47}, {"date": "10th July 2026", "vH": 2.71, "vV": 1.44, "vA": 1.79, "dH": 0.37}]}, {"id": "CT0250B2", "area": "PJ1", "part": "Fan & Drive Train", "date": "11th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 2.73, "latestDemod": 0.63, "history": [{"date": "20th June 2021", "vH": 3.43, "vV": 1.71, "vA": 2.36, "dH": 0.43}, {"date": "27th Dec 2021", "vH": 2.8, "vV": 3.17, "vA": 1.44, "dH": 0.33}, {"date": "16th Dec 2022", "vH": 4.97, "vV": 2.38, "vA": 4.15, "dH": 0.34}, {"date": "4th May 2024", "vH": 1.36, "vV": 2.32, "vA": 2.59, "dH": 0.28}, {"date": "10th Nov 2024", "vH": 4.0, "vV": 1.61, "vA": 3.33, "dH": 0.43}, {"date": "17th Nov 2024", "vH": 2.55, "vV": 1.66, "vA": 4.48, "dH": 0.48}, {"date": "25th May 2025", "vH": 2.79, "vV": 1.11, "vA": 2.26, "dH": 0.54}, {"date": "11th July 2026", "vH": 2.19, "vV": 1.7, "vA": 2.73, "dH": 0.63}]}, {"id": "CT0250C2", "area": "PJ1", "part": "Fan & Drive Train", "date": "11th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.82, "latestDemod": 0.27, "history": [{"date": "19th Dec 2020", "vH": 1.56, "vV": 9.39, "vA": 7.63, "dH": 0.34}, {"date": "20th June 2021", "vH": 3.83, "vV": 1.69, "vA": 1.56, "dH": 0.28}, {"date": "27th Dec 2021", "vH": 5.96, "vV": 2.07, "vA": 1.11, "dH": 0.25}, {"date": "16th Dec 2022", "vH": 4.24, "vV": 1.96, "vA": 1.07, "dH": 0.19}, {"date": "4th May 2024", "vH": 1.26, "vV": 2.44, "vA": 1.94, "dH": 0.27}, {"date": "24th May 2025", "vH": 2.64, "vV": 1.3, "vA": 1.57, "dH": 0.43}, {"date": "11th July 2026", "vH": 3.82, "vV": 1.17, "vA": 1.69, "dH": 0.27}]}, {"id": "CT0590B", "area": "PJ1", "part": "Fan & Drive Train", "date": "12th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 2.35, "latestDemod": 0.21, "history": [{"date": "11th Nov 2023", "vH": 1.81, "vV": 1.72, "vA": 2.15, "dH": 1.62}, {"date": "6th May 2024", "vH": 1.93, "vV": 2.44, "vA": 2.0, "dH": 0.33}, {"date": "10th Nov 2024", "vH": 1.47, "vV": 1.19, "vA": 1.43, "dH": 0.16}, {"date": "7th May 2025", "vH": 0.94, "vV": 0.44, "vA": 0.23, "dH": 0.01}, {"date": "12th July 2026", "vH": 2.35, "vV": 1.55, "vA": 1.87, "dH": 0.21}]}, {"id": "CT0220A2", "area": "PJ1", "part": "Fan & Drive Train", "date": "11th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 2.65, "latestDemod": 0.23, "history": [{"date": "11th Nov 2023", "vH": 2.97, "vV": 3.33, "vA": 2.82, "dH": 0.24}, {"date": "6th May 2024", "vH": 3.71, "vV": 3.3, "vA": 2.93, "dH": 0.24}, {"date": "10th Nov 2024", "vH": 3.68, "vV": 4.34, "vA": 1.84, "dH": 0.15}, {"date": "24th May 2025", "vH": 2.37, "vV": 1.61, "vA": 1.91, "dH": 0.21}, {"date": "11th July 2026", "vH": 2.65, "vV": 2.57, "vA": 2.41, "dH": 0.23}]}, {"id": "CT0220A5", "area": "PJ1", "part": "Fan & Drive Train", "date": "11th July 2026", "statusRaw": "Acceptable", "status": "Acceptable", "findings": "Vibration is within acceptable condition", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.54, "latestDemod": 0.19, "history": [{"date": "11th Nov 2023", "vH": 3.11, "vV": 2.91, "vA": 2.18, "dH": 0.27}, {"date": "6th May 2024", "vH": 2.67, "vV": 2.53, "vA": 2.78, "dH": 0.24}, {"date": "10th Nov 2024", "vH": 3.05, "vV": 2.45, "vA": 1.96, "dH": 0.14}, {"date": "24th May 2025", "vH": 2.46, "vV": 2.49, "vA": 1.71, "dH": 0.17}, {"date": "11th July 2026", "vH": 3.35, "vV": 3.31, "vA": 3.54, "dH": 0.19}]}, {"id": "CT0251A2", "area": "PJ1", "part": "Fan & Drive Train", "date": "20th Apr 2025", "statusRaw": "Not running", "status": "Not Running", "findings": "Not running", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.46, "latestDemod": 0.27, "history": [{"date": "20th Dec 2020", "vH": 1.96, "vV": 3.38, "vA": 2.35, "dH": 0.21}, {"date": "24th April 2021", "vH": 3.71, "vV": 2.46, "vA": null, "dH": 0.38}, {"date": "27th Dec 2021", "vH": 5.51, "vV": 2.25, "vA": 3.11, "dH": 0.38}, {"date": "23rd Sept 2022", "vH": 1.89, "vV": 2.58, "vA": 3.35, "dH": 0.37}, {"date": "9th Jan 2024", "vH": 7.23, "vV": 6.91, "vA": 7.81, "dH": 0.31}, {"date": "5th May 2024", "vH": 3.4, "vV": 2.36, "vA": 5.49, "dH": 0.37}, {"date": "20th Apr 2025", "vH": 3.46, "vV": 2.57, "vA": 2.51, "dH": 0.27}]}, {"id": "0260A", "area": "PJ2", "part": "Belt", "date": "4th May 2025", "statusRaw": "Not running", "status": "Not Running", "findings": "Alarm vibration level at 4.86 mm/s RMS suspected from pulley misalignment", "rec": "1) to do pulley alignment", "remark": "", "maxLatest": 3.92, "latestDemod": 0.41, "history": [{"date": "5th Nov 2023", "vH": 2.26, "vV": 2.0, "vA": 0.94, "dH": 0.52}, {"date": "12nd May 2024", "vH": 2.6, "vV": 2.22, "vA": 0.9, "dH": 0.53}, {"date": "12nd Oct 2024", "vH": 1.99, "vV": 1.52, "vA": 1.07, "dH": 0.29}, {"date": "4th May 2025", "vH": 3.92, "vV": 2.63, "vA": 2.1, "dH": 0.41}]}, {"id": "CT0201F1", "area": "PJ3", "part": "Fan & Drive Train", "date": "Jul 2026", "statusRaw": "UM", "status": "Not Running", "findings": "Under maintenance", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 4.23, "latestDemod": 9.68, "history": [{"date": "18th Nov 2020", "vH": 3.72, "vV": 1.84, "vA": 1.5, "dH": 0.45}, {"date": "2nd July 2021", "vH": 2.79, "vV": 1.97, "vA": 3.51, "dH": 0.55}, {"date": "9th Dec 2021", "vH": 3.33, "vV": 1.57, "vA": 2.11, "dH": 0.56}, {"date": "13th Dec 2022", "vH": 3.73, "vV": 2.11, "vA": 2.38, "dH": 0.92}, {"date": "22nd May 2023", "vH": 5.76, "vV": 1.82, "vA": 1.29, "dH": 1.36}, {"date": "9th Nov 2023", "vH": 2.96, "vV": 4.23, "vA": 4.08, "dH": 9.68}]}, {"id": "CT0201F2", "area": "PJ3", "part": "Fan & Drive Train", "date": "Jul 2026", "statusRaw": "UM", "status": "Not Running", "findings": "Under maintenance", "rec": "Maintain routine monitoring", "remark": "", "maxLatest": 3.84, "latestDemod": 0.52, "history": [{"date": "18th Nov 2020", "vH": 2.14, "vV": 1.0, "vA": 1.51, "dH": 1.05}, {"date": "2nd July 2021", "vH": 0.98, "vV": 1.39, "vA": 1.58, "dH": 0.54}, {"date": "9th Dec 2021", "vH": 3.05, "vV": 1.0, "vA": 1.67, "dH": 0.51}, {"date": "13th Dec 2022", "vH": 1.32, "vV": 0.7, "vA": 1.94, "dH": 0.58}, {"date": "22nd May 2023", "vH": 1.17, "vV": 1.13, "vA": 1.5, "dH": 0.45}, {"date": "9th Nov 2023", "vH": 2.67, "vV": 1.69, "vA": 2.13, "dH": 0.38}, {"date": "24th Apr 2024", "vH": 3.84, "vV": 1.71, "vA": 1.91, "dH": 0.52}]}];
+
+        let state = {
+            plant: 'All',
+            status: 'All',
+            selectedId: ASSETS_DATA[0].id,
+            datasets: { H: true, V: true, A: true, D: true }
+        };
+
+        let trendChart = null;
+        let top10Chart = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window['chartjs-plugin-annotation']) {
+                Chart.register(window['chartjs-plugin-annotation']);
+            }
+            updatePlantPillCounts();
+            refreshDashboard();
+        });
+
+        function updatePlantPillCounts() {
+            const plants = ['PJ1', 'PJ2', 'PJ3', 'PICC', 'WP'];
+            document.getElementById('count-All').textContent = ASSETS_DATA.length;
+            plants.forEach(p => {
+                document.getElementById(`count-${p}`).textContent = ASSETS_DATA.filter(a => a.area === p).length;
+            });
+        }
+
+        function setPlantFilter(plant) {
+            state.plant = plant;
+            document.querySelectorAll('.plant-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.plant === plant);
+            });
+            refreshDashboard();
+        }
+
+        function setStatusFilter(status) {
+            state.status = (state.status === status && status !== 'All') ? 'All' : status;
+            refreshDashboard();
+        }
+
+        function resetAllFilters() {
+            state.plant = 'All';
+            state.status = 'All';
+            document.getElementById('searchInput').value = '';
+            document.querySelectorAll('.plant-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.plant === 'All');
+            });
+            refreshDashboard();
+        }
+
+        function getPlantScopedAssets() {
+            return state.plant === 'All' ? ASSETS_DATA : ASSETS_DATA.filter(a => a.area === state.plant);
+        }
+
+        function getFilteredAssets() {
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            return getPlantScopedAssets().filter(a => {
+                const statusMatch = state.status === 'All' || a.status === state.status;
+                const searchMatch = !q ||
+                    a.id.toLowerCase().includes(q) ||
+                    a.area.toLowerCase().includes(q) ||
+                    a.part.toLowerCase().includes(q) ||
+                    a.findings.toLowerCase().includes(q) ||
+                    a.rec.toLowerCase().includes(q);
+                return statusMatch && searchMatch;
+            });
+        }
+
+        function refreshDashboard() {
+            const plantAssets = getPlantScopedAssets();
+            const filtered = getFilteredAssets();
+
+            document.getElementById('lblPlant').textContent = state.plant;
+            document.getElementById('lblChartPlant').textContent = state.plant === 'All' ? 'All Plants' : state.plant;
+
+            document.getElementById('kpi-total').textContent = plantAssets.length;
+            document.getElementById('kpi-danger').textContent = plantAssets.filter(a => a.status === 'Danger').length;
+            document.getElementById('kpi-high').textContent = plantAssets.filter(a => a.status === 'High Alarm').length;
+            document.getElementById('kpi-low').textContent = plantAssets.filter(a => a.status === 'Low Alarm').length;
+            document.getElementById('kpi-acc').textContent = plantAssets.filter(a => a.status === 'Acceptable').length;
+            document.getElementById('kpi-nr').textContent = plantAssets.filter(a => a.status === 'Not Running').length;
+
+            document.querySelectorAll('.status-card').forEach(card => {
+                const isSelected = card.id === `card-${state.status}`;
+                card.classList.toggle('ring-2', isSelected);
+                card.classList.toggle('ring-petronas', isSelected);
+            });
+
+            const filterBar = document.getElementById('activeFilterBar');
+            const q = document.getElementById('searchInput').value.trim();
+            if (state.plant !== 'All' || state.status !== 'All' || q) {
+                filterBar.classList.remove('hidden');
+                const parts = [`Plant: ${state.plant}`, `Status: ${state.status}`];
+                if (q) parts.push(`Search: "${q}"`);
+                document.getElementById('filterSummaryText').textContent = parts.join(' • ');
+            } else {
+                filterBar.classList.add('hidden');
+            }
+
+            const selectedExists = ASSETS_DATA.some(a => a.id === state.selectedId);
+            if (!selectedExists && ASSETS_DATA.length > 0) {
+                state.selectedId = ASSETS_DATA[0].id;
+            }
+
+            renderAssetList(filtered);
+            renderSelectedAsset();
+            renderTop10Chart(filtered.length > 0 ? filtered : plantAssets);
+            renderActionTable(plantAssets);
+        }
+
+        function getStatusStyle(status) {
+            switch (status) {
+                case 'Danger':
+                    return { badge: 'bg-red-100 text-danger border-red-300', dot: 'bg-danger', icon: 'fa-exclamation-triangle text-danger' };
+                case 'High Alarm':
+                    return { badge: 'bg-orange-100 text-warning border-orange-300', dot: 'bg-warning', icon: 'fa-bell text-warning' };
+                case 'Low Alarm':
+                    return { badge: 'bg-yellow-100 text-lowalarm border-yellow-300', dot: 'bg-lowalarm', icon: 'fa-exclamation-circle text-lowalarm' };
+                case 'Acceptable':
+                    return { badge: 'bg-emerald-100 text-acceptable border-emerald-300', dot: 'bg-acceptable', icon: 'fa-check-circle text-acceptable' };
+                default:
+                    return { badge: 'bg-gray-100 text-gray-700 border-gray-300', dot: 'bg-gray-400', icon: 'fa-power-off text-gray-500' };
+            }
+        }
+
+        function renderAssetList(list) {
+            const container = document.getElementById('assetList');
+            document.getElementById('listCountLabel').textContent = `${list.length} ${list.length === 1 ? 'tag' : 'tags'}`;
+            container.innerHTML = '';
+
+            if (list.length === 0) {
+                container.innerHTML = '<div class="text-center text-sm text-gray-500 py-8">No equipment matches the current filter.</div>';
+                return;
+            }
+
+            const rank = { 'Danger': 1, 'High Alarm': 2, 'Low Alarm': 3, 'Acceptable': 4, 'Not Running': 5 };
+            const sorted = [...list].sort((a, b) => (rank[a.status] || 9) - (rank[b.status] || 9) || b.maxLatest - a.maxLatest);
+
+            sorted.forEach(asset => {
+                const isSel = asset.id === state.selectedId;
+                const st = getStatusStyle(asset.status);
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = `w-full flex justify-between items-center px-3 py-2.5 rounded-lg text-left transition ${
+                    isSel ? 'bg-petronas text-white shadow-sm' : 'bg-white hover:bg-gray-50 border border-gray-100 text-charcoal'
+                }`;
+                row.onclick = () => {
+                    state.selectedId = asset.id;
+                    renderAssetList(list);
+                    renderSelectedAsset();
+                };
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isSel ? 'bg-white' : st.dot}"></span>
+                        <span class="font-bold text-sm truncate">${asset.id}</span>
+                        <span class="text-[11px] px-1.5 py-0.5 rounded font-semibold ${isSel ? 'bg-petronasDark text-white' : 'bg-gray-100 text-gray-600'}">${asset.area}</span>
+                    </div>
+                    <div class="text-right shrink-0 ml-2">
+                        <span class="text-xs font-bold ${isSel ? 'text-white' : 'text-gray-700'}">${asset.status === 'Not Running' ? 'OFF/UM' : asset.maxLatest.toFixed(2) + ' mm/s'}</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function renderSelectedAsset() {
+            const asset = ASSETS_DATA.find(a => a.id === state.selectedId) || ASSETS_DATA[0];
+            const st = getStatusStyle(asset.status);
+
+            document.getElementById('profileId').textContent = asset.id;
+            document.getElementById('profileArea').textContent = asset.area;
+            document.getElementById('profilePart').textContent = asset.part;
+            document.getElementById('profileDate').textContent = asset.date;
+            document.getElementById('profileFindings').textContent = asset.findings;
+            document.getElementById('profileRec').textContent = asset.rec;
+            document.getElementById('histTableTitle').textContent = `${asset.id} (${asset.area})`;
+
+            const remarkWrap = document.getElementById('profileRemarkWrap');
+            if (asset.remark) {
+                remarkWrap.classList.remove('hidden');
+                document.getElementById('profileRemark').textContent = asset.remark;
+            } else {
+                remarkWrap.classList.add('hidden');
+            }
+
+            const badge = document.getElementById('profileStatusBadge');
+            badge.className = `px-3 py-0.5 rounded-full text-xs font-bold border uppercase ${st.badge}`;
+            badge.textContent = asset.statusRaw;
+
+            document.getElementById('profileIcon').className = `fas ${st.icon}`;
+            document.getElementById('copyFeedback').textContent = 'Click to open CMMS & copy tag summary';
+
+            syncAxisButtons();
+            updateTrendChart(asset);
+            renderHistoryTable(asset);
+        }
+
+        function copyWorkOrderContext() {
+            const asset = ASSETS_DATA.find(a => a.id === state.selectedId) || ASSETS_DATA[0];
+            const summary = `[GDCP CT WO] Tag: ${asset.id} | Area: ${asset.area} | Status: ${asset.statusRaw} | Findings: ${asset.findings} | Action: ${asset.rec}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(summary).then(() => {
+                    document.getElementById('copyFeedback').textContent = `Copied ${asset.id} work order details!`;
+                }).catch(() => {});
+            }
+        }
+
+        function toggleDataset(axis) {
+            state.datasets[axis] = !state.datasets[axis];
+            syncAxisButtons();
+            const asset = ASSETS_DATA.find(a => a.id === state.selectedId) || ASSETS_DATA[0];
+            updateTrendChart(asset);
+        }
+
+        function syncAxisButtons() {
+            const map = { H: 'btnH', V: 'btnV', A: 'btnA', D: 'btnD' };
+            Object.entries(map).forEach(([key, btnId]) => {
+                const btn = document.getElementById(btnId);
+                const active = state.datasets[key];
+                if (key === 'D') {
+                    btn.className = active
+                        ? 'px-2.5 py-1 text-xs font-bold rounded-lg bg-charcoal text-white transition'
+                        : 'px-2.5 py-1 text-xs font-bold rounded-lg bg-gray-200 text-gray-600 transition';
+                } else {
+                    btn.className = active
+                        ? 'px-2.5 py-1 text-xs font-bold rounded-lg bg-petronas text-white transition'
+                        : 'px-2.5 py-1 text-xs font-bold rounded-lg bg-gray-200 text-gray-600 transition';
+                }
+            });
+        }
+
+        function updateTrendChart(asset) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            const hist = asset.history && asset.history.length > 0 ? asset.history : [{ date: asset.date, vH: null, vV: null, vA: null, dH: null }];
+            const labels = hist.map(h => h.date);
+
+            const allVel = hist.flatMap(h => [h.vH, h.vV, h.vA]).filter(v => typeof v === 'number' && !isNaN(v));
+            const maxVel = allVel.length ? Math.max(22, Math.ceil(Math.max(...allVel) * 1.15)) : 22;
+
+            const allDem = hist.map(h => h.dH).filter(v => typeof v === 'number' && !isNaN(v));
+            const maxDem = allDem.length ? Math.max(6, Math.ceil(Math.max(...allDem) * 1.2)) : 6;
+
+            const ds = [];
+            if (state.datasets.H) {
+                ds.push({ label: 'Horiz / X (mm/s)', data: hist.map(h => h.vH), borderColor: '#00A19C', backgroundColor: '#00A19C', yAxisID: 'y', tension: 0.25, pointRadius: 3.5, spanGaps: true });
+            }
+            if (state.datasets.V) {
+                ds.push({ label: 'Vert / Y (mm/s)', data: hist.map(h => h.vV), borderColor: '#2563EB', backgroundColor: '#2563EB', yAxisID: 'y', tension: 0.25, pointRadius: 3.5, spanGaps: true });
+            }
+            if (state.datasets.A) {
+                ds.push({ label: 'Axial / Z (mm/s)', data: hist.map(h => h.vA), borderColor: '#D97706', backgroundColor: '#D97706', yAxisID: 'y', tension: 0.25, pointRadius: 3.5, spanGaps: true });
+            }
+            if (state.datasets.D) {
+                ds.push({ label: 'Demodulation (g P-P)', data: hist.map(h => h.dH), borderColor: '#374151', backgroundColor: '#374151', yAxisID: 'y1', borderDash: [5, 4], tension: 0.25, pointStyle: 'rectRot', pointRadius: 4, spanGaps: true });
+            }
+
+            if (trendChart) trendChart.destroy();
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets: ds },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+                        annotation: {
+                            annotations: {
+                                zoneGood: { type: 'box', yMin: 0, yMax: 2.8, yScaleID: 'y', backgroundColor: 'rgba(5, 150, 105, 0.07)', borderWidth: 0, drawTime: 'beforeDatasetsDraw' },
+                                zoneWatch: { type: 'box', yMin: 2.8, yMax: 7.1, yScaleID: 'y', backgroundColor: 'rgba(202, 138, 4, 0.08)', borderWidth: 0, drawTime: 'beforeDatasetsDraw' },
+                                zoneHigh: { type: 'box', yMin: 7.1, yMax: maxVel, yScaleID: 'y', backgroundColor: 'rgba(220, 38, 38, 0.07)', borderWidth: 0, drawTime: 'beforeDatasetsDraw' },
+                                alarmLine: {
+                                    type: 'line', yMin: 7.1, yMax: 7.1, yScaleID: 'y',
+                                    borderColor: '#D97706', borderWidth: 1.5, borderDash: [4, 4],
+                                    label: { content: '7.1 mm/s Alarm Band', display: true, position: 'start', backgroundColor: '#D97706', color: '#fff', font: { size: 10 } }
+                                },
+                                dangerLine: {
+                                    type: 'line', yMin: 11.2, yMax: 11.2, yScaleID: 'y',
+                                    borderColor: '#DC2626', borderWidth: 1.5, borderDash: [3, 3],
+                                    label: { content: '11.2 mm/s Severe/Danger', display: true, position: 'end', backgroundColor: '#DC2626', color: '#fff', font: { size: 10 } }
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { type: 'linear', position: 'left', min: 0, max: maxVel, title: { display: true, text: 'Velocity (mm/s RMS)', font: { weight: 'bold', size: 11 } } },
+                        y1: { type: 'linear', position: 'right', min: 0, max: maxDem, grid: { drawOnChartArea: false }, title: { display: true, text: 'Demodulation (g P-P)', font: { weight: 'bold', size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function renderHistoryTable(asset) {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
+            const hist = asset.history || [];
+
+            if (hist.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-4 text-center text-gray-500">No historical series recorded in sheet.</td></tr>';
+                return;
+            }
+
+            const fmtVel = (v) => {
+                if (v === null || v === undefined || isNaN(v)) return '<span class="text-gray-400">-</span>';
+                const cls = v >= 11.2 ? 'text-danger font-extrabold' : (v >= 7.1 ? 'text-warning font-bold' : (v >= 2.8 ? 'text-lowalarm font-semibold' : 'text-charcoal'));
+                return `<span class="${cls}">${v.toFixed(2)}</span>`;
+            };
+
+            const fmtDem = (d) => {
+                if (d === null || d === undefined || isNaN(d)) return '<span class="text-gray-400">-</span>';
+                const cls = d >= 2.5 ? 'text-danger font-bold' : 'text-charcoal';
+                return `<span class="${cls}">${d.toFixed(2)}</span>`;
+            };
+
+            [...hist].reverse().forEach(h => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-2.5 font-semibold whitespace-nowrap">${h.date}</td>
+                        <td class="px-4 py-2.5">${fmtVel(h.vH)}</td>
+                        <td class="px-4 py-2.5">${fmtVel(h.vV)}</td>
+                        <td class="px-4 py-2.5">${fmtVel(h.vA)}</td>
+                        <td class="px-4 py-2.5">${fmtDem(h.dH)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderTop10Chart(pool) {
+            const ctx = document.getElementById('top10Chart').getContext('2d');
+            const activePool = pool.filter(a => a.status !== 'Not Running');
+            const top10 = [...activePool].sort((a, b) => b.maxLatest - a.maxLatest).slice(0, 10);
+
+            if (top10Chart) top10Chart.destroy();
+            top10Chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: top10.map(a => a.id),
+                    datasets: [{
+                        label: 'Peak Velocity (mm/s RMS)',
+                        data: top10.map(a => a.maxLatest),
+                        backgroundColor: top10.map(a => a.status === 'Danger' || a.maxLatest >= 11.2 ? '#DC2626' : (a.maxLatest >= 7.1 ? '#EA580C' : '#00A19C')),
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { beginAtZero: true, title: { display: true, text: 'mm/s RMS', font: { size: 11, weight: 'bold' } } },
+                        y: { ticks: { font: { weight: 'bold', size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function renderActionTable(plantAssets) {
+            const tbody = document.getElementById('actionTableBody');
+            tbody.innerHTML = '';
+            const priority = plantAssets.filter(a => a.status === 'Danger' || a.status === 'High Alarm');
+            document.getElementById('actionCountLabel').textContent = `${priority.length} ${priority.length === 1 ? 'item' : 'items'}`;
+
+            if (priority.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-gray-500">No Danger or High Alarm items in this plant filter.</td></tr>';
+                return;
+            }
+
+            priority.forEach(a => {
+                const st = getStatusStyle(a.status);
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-2.5 font-bold text-petronasDark whitespace-nowrap">
+                            <button type="button" onclick="state.selectedId='${a.id}'; renderSelectedAsset(); window.scrollTo({top: 140, behavior: 'smooth'});" class="hover:underline">${a.id}</button>
+                        </td>
+                        <td class="px-4 py-2.5 text-xs font-semibold text-gray-600">${a.area}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${st.badge}">${a.statusRaw}</span>
+                        </td>
+                        <td class="px-4 py-2.5 text-xs text-gray-700 max-w-md">${a.rec}</td>
+                        <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                            <a href="https://gdcp.ycloudx.com/app/Home" target="_blank" rel="noopener noreferrer" onclick="state.selectedId='${a.id}'; copyWorkOrderContext();" class="text-xs font-bold border border-petronas text-petronasDark hover:bg-petronas hover:text-white px-2.5 py-1 rounded transition inline-block">
+                                Issue W.O.
+                            </a>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
